@@ -175,6 +175,10 @@ html,body{
   background:#000;
 }
 #gestureLabel{font-size:12px;color:var(--pink-soft);letter-spacing:1px;}
+#gestureLabel.st-idle{color:#9a8aa0;}
+#gestureLabel.st-looking{color:#bcd6ff;}
+#gestureLabel.st-handed{color:#8ff0c0;}
+#gestureLabel.st-grab{color:#ffd26a;font-weight:700;}
 
 /* ==================================================================
    六、拍立得照片（悬浮树前上方）
@@ -296,10 +300,10 @@ html,body{
   <!-- 顶部提示 -->
   <div id="toast"></div>
 
-  <!-- 手势预览 + 标签 -->
+  <!-- 手势预览 + 状态提示 -->
   <div class="gesture-box" id="gestureBox">
     <video id="input_video" autoplay playsinline webkit-playsinline muted></video>
-    <div id="gestureLabel">等待手势…</div>
+    <div id="gestureLabel" class="st-idle">等待授权</div>
   </div>
   <input type="file" id="fileInput" accept="image/*" hidden />
 
@@ -1746,10 +1750,16 @@ html,body{
   var gestureBox = document.getElementById("gestureBox");
   var video = document.getElementById("input_video");
 
-  // 防抖：连续 CONSISTENT_FRAMES 帧判定一致才切换
-  var CONSISTENT_FRAMES = 5;
+  // 防抖：连续 CONSISTENT_FRAMES 帧判定一致才采纳（放宽阈值后提高到 8 帧防误触）
+  var CONSISTENT_FRAMES = 8;
   var pendingGesture = null;
   var pendingCount = 0;
+
+  // 状态提示：等待授权 / 寻找手部... / 已识别到手 ✋ / 抓取！🤏
+  function setStatus(text, cls) {
+    gestureLabel.textContent = text;
+    gestureLabel.className = cls || "st-idle";
+  }
 
   // 手指是否伸展：指尖到手腕距离 > 指根到手腕距离 * 1.15
   function fingerExtended(lm, tip, pip, wrist) {
@@ -1779,30 +1789,25 @@ html,body{
     }
     // 拇指尖(4) 与食指尖(8) 归一化距离
     var pinchD = handScale > 0 ? landmarkDist(lm, 4, 8) / handScale : 99;
-    // 比心：拇食指靠近围成心，其余三指蜷曲
-    if (pinchD < 0.42 && extended <= 1) return "heart";
-    // 捏合：拇食指距离更近
-    if (pinchD < 0.28) return "pinch";
+    console.log("当前捏合距离:", Number(pinchD).toFixed(3));
+    // 比心：拇食指靠近围成心，其余三指蜷曲（手机视角放宽到 0.50）
+    if (pinchD < 0.50 && extended <= 1) return "heart";
+    // 捏合：拇食指距离更近（手机视角放宽到 0.35）
+    if (pinchD < 0.35) return "pinch";
     if (extended >= 3) return "open";
     if (extended <= 1) return "fist";
     return "none";
   }
 
-  function applyGesture(g) {
+  function applyAction(g) {
     if (g === "fist") {
       targetSpread = 0;
-      gestureLabel.textContent = "✊ 握拳 · 聚合";
     } else if (g === "open") {
       targetSpread = 1;
-      gestureLabel.textContent = "🖐 张开 · 散开";
     } else if (g === "pinch") {
-      gestureLabel.textContent = "🤏 捏合 · 放烟花";
       triggerFirework(); // 抓取/捏合手势触发照片-名字-烟花联动
     } else if (g === "heart") {
-      gestureLabel.textContent = "💗 比心 · 爱心雨";
       triggerHeartRain(); // 比心手势触发全屏爱心粒子雨
-    } else {
-      gestureLabel.textContent = "识别中…";
     }
   }
 
@@ -1815,7 +1820,7 @@ html,body{
     handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
       baseOptions: {
         modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-        delegate: "GPU"
+        delegate: "CPU" // 微信 WebView 对 GPU 委托支持不稳，CPU 最稳
       },
       runningMode: "VIDEO",
       numHands: 1
@@ -1825,23 +1830,36 @@ html,body{
   async function startGesture() {
     if (gestureRunning) return;
     gestureBtn.disabled = true;
-    gestureLabel.textContent = "加载手势模型…";
+    setStatus("等待授权", "st-idle");
     try {
+      // 兼容兜底：部分微信 WebView 下 mediaDevices 可能缺失
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("当前环境不支持摄像头调用");
+      }
+      // 1) 仅在点击回调内按需创建 Hands 模型实例（页面加载时不初始化）
       await loadMediaPipe();
+      // 2) 申请摄像头流
       handStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: 640, height: 480 },
         audio: false
       });
       video.srcObject = handStream;
+      // 3) 等待视频元数据就绪并成功播放，再进入检测循环
+      await new Promise(function (resolve, reject) {
+        if (video.readyState >= 1) { resolve(); return; }
+        video.onloadedmetadata = function () { resolve(); };
+        video.onerror = function () { reject(new Error("video load error")); };
+      });
       await video.play();
       gestureRunning = true;
       gestureBox.classList.add("show");
       gestureBtn.classList.add("on");
       gestureBtn.textContent = "✋ 手势已开启";
+      setStatus("寻找手部...", "st-looking");
       loopHand();
     } catch (err) {
       console.error(err);
-      gestureLabel.textContent = "摄像头/模型不可用";
+      setStatus("摄像头/模型不可用", "st-idle");
       gestureBtn.disabled = false;
       alert("手势识别不可用：" + (err && err.message ? err.message : "请检查摄像头权限或使用 Chrome/Safari。"));
     }
@@ -1852,7 +1870,15 @@ html,body{
     if (!gestureRunning) return;
     if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
-      var res = handLandmarker.detectForVideo(video, performance.now());
+      var res = null;
+      try {
+        res = handLandmarker.detectForVideo(video, performance.now());
+      } catch (e) {
+        console.error("detectForVideo 异常:", e);
+      }
+      var hands = res && res.landmarks ? res.landmarks.length : 0;
+      // 调试日志：是否真的抓取到手
+      console.log("手部检测状态:", hands);
       var g = classifyGesture(res && res.landmarks && res.landmarks[0]);
 
       // 防抖：连续一致才采纳
@@ -1863,7 +1889,18 @@ html,body{
         pendingCount = 1;
       }
       if (pendingCount >= CONSISTENT_FRAMES) {
-        applyGesture(g);
+        applyAction(g);
+        if (g === "pinch") {
+          setStatus("抓取！🤏", "st-grab");
+        } else if (g === "heart") {
+          setStatus("💗 比心 · 爱心雨", "st-handed");
+        } else if (g === "fist") {
+          setStatus("✊ 握拳 · 聚合", "st-handed");
+        } else if (g === "open") {
+          setStatus("🖐 张开 · 散开", "st-handed");
+        } else {
+          setStatus("寻找手部...", "st-looking");
+        }
       }
     }
     requestAnimationFrame(loopHand);
