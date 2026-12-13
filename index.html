@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>星河圣诞树 · 手势互动</title>
+<title>星河圣诞树 · 王宇静专属</title>
 
 <!-- ============ 微信 / 分享 Meta ============ -->
-<meta name="description" content="送给王宇静的专属 3D 粒子圣诞树，手势互动、照片烟花、爱心雨，扫码即可查看。" />
+<meta name="description" content="送给王宇静的专属 3D 粒子圣诞树，自动播放烟花联动与爱心雨，扫码即可查看。" />
 <meta name="theme-color" content="#07030f" />
 <meta property="og:title" content="星河圣诞树 · 王宇静专属" />
 <meta property="og:description" content="一份会发光的圣诞礼物，扫码查看专属 3D 圣诞树。" />
@@ -127,7 +127,6 @@ html,body{
   backdrop-filter:blur(8px);transition:all .2s ease;
 }
 .tool-btn:hover{background:rgba(255,92,168,.25);box-shadow:0 0 18px rgba(255,92,168,.35);}
-.tool-btn.on{background:var(--pink);color:#fff;}
 .tool-btn:disabled{opacity:.5;cursor:not-allowed;}
 
 /* 右上角悬浮：主题切换 / 静音 */
@@ -143,16 +142,6 @@ html,body{
 .icon-btn:hover{background:rgba(255,92,168,.25);box-shadow:0 0 16px rgba(255,92,168,.35);}
 .icon-btn.muted{opacity:.55;}
 
-/* 右下角：生成海报 */
-.poster-btn{
-  position:fixed;right:16px;bottom:18px;z-index:30;
-  pointer-events:auto;cursor:pointer;border:1px solid rgba(255,143,179,.4);
-  background:rgba(30,10,30,.55);color:var(--pink-soft);
-  padding:10px 15px;border-radius:999px;font-size:13px;letter-spacing:1px;
-  backdrop-filter:blur(8px);transition:all .2s ease;
-}
-.poster-btn:hover{background:rgba(255,92,168,.25);box-shadow:0 0 18px rgba(255,92,168,.35);}
-
 /* 顶部提示 toast */
 #toast{
   position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;
@@ -162,23 +151,6 @@ html,body{
   backdrop-filter:blur(8px);
 }
 #toast.show{opacity:1;}
-
-/* 手势状态指示 + 摄像头预览 */
-.gesture-box{
-  position:fixed;right:16px;bottom:18px;z-index:30;display:none;
-  flex-direction:column;align-items:center;gap:8px;
-}
-.gesture-box.show{display:flex;}
-#input_video{
-  width:150px;height:110px;object-fit:cover;border-radius:12px;
-  border:1px solid rgba(255,143,179,.4);transform:scaleX(-1);
-  background:#000;
-}
-#gestureLabel{font-size:12px;color:var(--pink-soft);letter-spacing:1px;}
-#gestureLabel.st-idle{color:#9a8aa0;}
-#gestureLabel.st-looking{color:#bcd6ff;}
-#gestureLabel.st-handed{color:#8ff0c0;}
-#gestureLabel.st-grab{color:#ffd26a;font-weight:700;}
 
 /* ==================================================================
    六、拍立得照片（悬浮树前上方）
@@ -197,41 +169,6 @@ html,body{
 }
 @keyframes pop{from{transform:translateX(-50%) rotate(-4deg) scale(.7);opacity:0;}}
 
-/* ==================================================================
-   七、分享贺卡弹窗（二维码）
-================================================================== */
-.mask{
-  position:fixed;inset:0;z-index:50;background:rgba(5,2,10,.7);
-  backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;
-}
-.mask.show{display:flex;}
-.card{
-  position:relative;width:min(340px,88vw);border-radius:22px;padding:26px 24px;
-  background:linear-gradient(160deg,#2a1030 0%,#160820 100%);
-  border:1px solid rgba(255,143,179,.35);
-  box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(255,92,168,.2);
-  text-align:center;
-}
-.card h3{font-family:"STKaiti","KaiTi",serif;font-size:24px;color:#fff;letter-spacing:2px;}
-.card .sub{margin-top:6px;font-size:13px;color:var(--pink-soft);}
-.card .fields{margin:16px 0;display:flex;flex-direction:column;gap:10px;}
-.card input{
-  background:rgba(255,255,255,.08);border:1px solid rgba(255,143,179,.3);
-  border-radius:10px;padding:10px 12px;color:#fff;font-size:14px;outline:none;
-}
-.card input:focus{border-color:var(--pink);}
-.qr-wrap{
-  margin:14px auto 6px;width:200px;height:200px;border-radius:14px;
-  background:#fff;padding:10px;display:flex;align-items:center;justify-content:center;
-}
-.qr-wrap img,.qr-wrap canvas{border-radius:6px;}
-.card .tip{margin-top:10px;font-size:11px;color:rgba(255,217,232,.6);}
-.card .close{
-  position:absolute;top:12px;right:14px;cursor:pointer;color:#ffb6cf;
-  font-size:20px;line-height:1;
-}
-.card .actions{margin-top:14px;display:flex;gap:10px;justify-content:center;}
-
 /* 错误提示 */
 #fatal{
   position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;
@@ -244,7 +181,6 @@ html,body{
   .sig{top:8%;right:6%;}
   .toolbar{bottom:14px;gap:8px;}
   .tool-btn{padding:8px 12px;font-size:12px;}
-  #input_video{width:120px;height:90px;}
   .polaroid{max-width:46vw;top:11%;}
 }
 </style>
@@ -281,11 +217,10 @@ html,body{
     <div class="cap" id="polaroidCap">王宇静</div>
   </div>
 
-  <!-- 工具栏 -->
+  <!-- 底部工具栏：上传照片 / 生成分享海报 -->
   <div class="toolbar">
-    <button class="tool-btn" id="btnGesture">✋ 开启手势</button>
     <button class="tool-btn" id="btnPhoto">📷 上传照片</button>
-    <button class="tool-btn" id="btnShare">💌 生成分享</button>
+    <button class="tool-btn" id="btnPoster">📸 生成分享海报</button>
   </div>
 
   <!-- 右上角：主题切换 / 静音 -->
@@ -294,36 +229,9 @@ html,body{
     <button class="icon-btn" id="btnMute" title="音效开关">🔊</button>
   </div>
 
-  <!-- 右下角：生成分享海报 -->
-  <button class="poster-btn" id="btnPoster">📸 生成分享海报</button>
-
   <!-- 顶部提示 -->
   <div id="toast"></div>
-
-  <!-- 手势预览 + 状态提示 -->
-  <div class="gesture-box" id="gestureBox">
-    <video id="input_video" autoplay playsinline webkit-playsinline muted></video>
-    <div id="gestureLabel" class="st-idle">等待授权</div>
-  </div>
   <input type="file" id="fileInput" accept="image/*" hidden />
-
-  <!-- 分享贺卡弹窗 -->
-  <div class="mask" id="shareMask">
-    <div class="card">
-      <span class="close" id="shareClose">×</span>
-      <h3>专属圣诞贺卡</h3>
-      <div class="sub">扫码即可查看这棵圣诞树</div>
-      <div class="fields">
-        <input id="shareTo" type="text" placeholder="收件人" />
-        <input id="shareMsg" type="text" placeholder="祝福语" />
-      </div>
-      <div class="qr-wrap" id="qrWrap"></div>
-      <div class="tip">链接已包含收件人与祝福语，转发即可</div>
-      <div class="actions">
-        <button class="tool-btn" id="btnGenQr">生成二维码</button>
-      </div>
-    </div>
-  </div>
 
   <div id="fatal">当前浏览器不支持 WebGL，无法打开圣诞树。</div>
 
@@ -1199,6 +1107,7 @@ html,body{
     }
     for (var di = 0; di < treePtsArr.length; di++) treePtsArr[di].material.uniforms.uDim.value = 1.0;
     polaroid.classList.add("show");
+    fwDone = true;
   }
 
   function updateFirework(dt) {
@@ -1333,6 +1242,7 @@ html,body{
       scene.remove(heartPts);
       heartPts = null; heartGeo = null; heartMat = null;
     }
+    heartDone = true;
   }
 
 
@@ -1378,6 +1288,7 @@ html,body{
 
     updateFirework(dt);
     updateHeartRain(dt);
+    updateAuto(dt);
 
     controls.update();
     composer.render();
@@ -1390,8 +1301,6 @@ html,body{
   document.getElementById("msg").textContent = MSG;
   document.getElementById("wishTo").textContent = "—— 送给 " + TO;
   document.getElementById("polaroidCap").textContent = TO;
-  document.getElementById("shareTo").value = TO;
-  document.getElementById("shareMsg").value = MSG;
   document.title = "星河圣诞树 · " + TO;
 
   // ==========================================================================
@@ -1555,43 +1464,12 @@ html,body{
 
 
   // ==========================================================================
-  // 模块 6：分享二维码贺卡（qrcode.js CDN 全局 QRCode）
+  // 模块 6：分享链接（海报二维码复用，qrcode.js CDN 全局 QRCode）
   // ==========================================================================
-  var shareMask = document.getElementById("shareMask");
-  var qrWrap = document.getElementById("qrWrap");
-
   function buildShareUrl(to, msg) {
     var base = location.origin + location.pathname;
     return base + "?to=" + encodeURIComponent(to) + "&msg=" + encodeURIComponent(msg);
   }
-
-  function renderQr() {
-    var to = document.getElementById("shareTo").value.trim() || TO;
-    var msg = document.getElementById("shareMsg").value.trim() || MSG;
-    var url = buildShareUrl(to, msg);
-    qrWrap.innerHTML = "";
-    // eslint-disable-next-line no-new
-    new QRCode(qrWrap, {
-      text: url,
-      width: 180,
-      height: 180,
-      colorDark: "#ff5ca8",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.M
-    });
-  }
-
-  document.getElementById("btnShare").addEventListener("click", function () {
-    shareMask.classList.add("show");
-    renderQr();
-  });
-  document.getElementById("shareClose").addEventListener("click", function () {
-    shareMask.classList.remove("show");
-  });
-  document.getElementById("btnGenQr").addEventListener("click", renderQr);
-  shareMask.addEventListener("click", function (e) {
-    if (e.target === shareMask) shareMask.classList.remove("show");
-  });
 
   // ==========================================================================
   // 模块 6.5：主题切换 / 静音开关 / Toast 提示
@@ -1742,186 +1620,41 @@ html,body{
   // 模块 7：MediaPipe Hands 手势识别（按需动态加载，防抖 + 状态目标）
   // 握拳 → 聚合(targetSpread=0)；五指张开 → 散开(targetSpread=1)
   // ==========================================================================
-  var handLandmarker = null;
-  var handStream = null;
-  var gestureRunning = false;
-  var gestureBtn = document.getElementById("btnGesture");
-  var gestureLabel = document.getElementById("gestureLabel");
-  var gestureBox = document.getElementById("gestureBox");
-  var video = document.getElementById("input_video");
+  // ==========================================================================
+  // 模块 7：自动播放编排（无需手势，按时间轴循环：聚合 → 散开 → 烟花 → 爱心雨）
+  // ==========================================================================
+  var autoPhase = 0;        // 0 聚合展示  1 散开星云  2 烟花联动  3 爱心雨
+  var autoTimer = 0;
+  var fwDone = false;
+  var heartDone = false;
 
-  // 防抖：连续 CONSISTENT_FRAMES 帧判定一致才采纳（放宽阈值后提高到 8 帧防误触）
-  var CONSISTENT_FRAMES = 8;
-  var pendingGesture = null;
-  var pendingCount = 0;
+  var AUTO_PHASE_TIME = { tree: 4.5, spread: 4.0 };
 
-  // 状态提示：等待授权 / 寻找手部... / 已识别到手 ✋ / 抓取！🤏
-  function setStatus(text, cls) {
-    gestureLabel.textContent = text;
-    gestureLabel.className = cls || "st-idle";
-  }
-
-  // 手指是否伸展：指尖到手腕距离 > 指根到手腕距离 * 1.15
-  function fingerExtended(lm, tip, pip, wrist) {
-    function dist(a, b) {
-      var dx = lm[a][0] - lm[b][0], dy = lm[a][1] - lm[b][1], dz = (lm[a][2] || 0) - (lm[b][2] || 0);
-      return Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-    return dist(tip, wrist) > dist(pip, wrist) * 1.15;
-  }
-
-  function landmarkDist(lm, a, b) {
-    var dx = lm[a][0] - lm[b][0], dy = lm[a][1] - lm[b][1], dz = (lm[a][2] || 0) - (lm[b][2] || 0);
-    return Math.sqrt(dx * dx + dy * dy + dz * dz);
-  }
-
-  // 返回 "fist" | "open" | "pinch" | "none"
-  function classifyGesture(lm) {
-    if (!lm || lm.length < 21) return "none";
-    var handScale = landmarkDist(lm, 0, 9);
-    var wrist = 0;
-    var fingers = [
-      [8, 6], [12, 10], [16, 14], [20, 18] // 食 中 无名 小
-    ];
-    var extended = 0;
-    for (var i = 0; i < fingers.length; i++) {
-      if (fingerExtended(lm, fingers[i][0], fingers[i][1], wrist)) extended++;
-    }
-    // 拇指尖(4) 与食指尖(8) 归一化距离
-    var pinchD = handScale > 0 ? landmarkDist(lm, 4, 8) / handScale : 99;
-    console.log("当前捏合距离:", Number(pinchD).toFixed(3));
-    // 比心：拇食指靠近围成心，其余三指蜷曲（手机视角放宽到 0.50）
-    if (pinchD < 0.50 && extended <= 1) return "heart";
-    // 捏合：拇食指距离更近（手机视角放宽到 0.35）
-    if (pinchD < 0.35) return "pinch";
-    if (extended >= 3) return "open";
-    if (extended <= 1) return "fist";
-    return "none";
-  }
-
-  function applyAction(g) {
-    if (g === "fist") {
-      targetSpread = 0;
-    } else if (g === "open") {
-      targetSpread = 1;
-    } else if (g === "pinch") {
-      triggerFirework(); // 抓取/捏合手势触发照片-名字-烟花联动
-    } else if (g === "heart") {
-      triggerHeartRain(); // 比心手势触发全屏爱心粒子雨
+  function updateAuto(dt) {
+    autoTimer += dt;
+    switch (autoPhase) {
+      case 0: // 聚合为圣诞树
+        targetSpread = 0;
+        if (autoTimer >= AUTO_PHASE_TIME.tree) { autoPhase = 1; autoTimer = 0; }
+        break;
+      case 1: // 散开成星云
+        targetSpread = 1;
+        if (autoTimer >= AUTO_PHASE_TIME.spread) { autoPhase = 2; autoTimer = 0; }
+        break;
+      case 2: // 照片 → 名字 → 烟花 联动
+        targetSpread = 0;
+        if (!fwBusy && !fwPts) triggerFirework();
+        if (fwDone) { fwDone = false; autoPhase = 3; autoTimer = 0; }
+        break;
+      case 3: // 全屏爱心雨
+        if (!heartBusy && !heartPts) triggerHeartRain();
+        if (heartDone) { heartDone = false; autoPhase = 0; autoTimer = 0; }
+        break;
     }
   }
 
-  async function loadMediaPipe() {
-    // 按需动态加载 tasks-vision ESM 包
-    var vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
-    var fileset = await vision.FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-    );
-    handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-        delegate: "CPU" // 微信 WebView 对 GPU 委托支持不稳，CPU 最稳
-      },
-      runningMode: "VIDEO",
-      numHands: 1
-    });
-  }
-
-  async function startGesture() {
-    if (gestureRunning) return;
-    gestureBtn.disabled = true;
-    setStatus("等待授权", "st-idle");
-    try {
-      // 兼容兜底：部分微信 WebView 下 mediaDevices 可能缺失
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("当前环境不支持摄像头调用");
-      }
-      // 1) 仅在点击回调内按需创建 Hands 模型实例（页面加载时不初始化）
-      await loadMediaPipe();
-      // 2) 申请摄像头流
-      handStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: 640, height: 480 },
-        audio: false
-      });
-      video.srcObject = handStream;
-      // 3) 等待视频元数据就绪并成功播放，再进入检测循环
-      await new Promise(function (resolve, reject) {
-        if (video.readyState >= 1) { resolve(); return; }
-        video.onloadedmetadata = function () { resolve(); };
-        video.onerror = function () { reject(new Error("video load error")); };
-      });
-      await video.play();
-      gestureRunning = true;
-      gestureBox.classList.add("show");
-      gestureBtn.classList.add("on");
-      gestureBtn.textContent = "✋ 手势已开启";
-      setStatus("寻找手部...", "st-looking");
-      loopHand();
-    } catch (err) {
-      console.error(err);
-      setStatus("摄像头/模型不可用", "st-idle");
-      gestureBtn.disabled = false;
-      alert("手势识别不可用：" + (err && err.message ? err.message : "请检查摄像头权限或使用 Chrome/Safari。"));
-    }
-  }
-
-  var lastVideoTime = -1;
-  function loopHand() {
-    if (!gestureRunning) return;
-    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-      lastVideoTime = video.currentTime;
-      var res = null;
-      try {
-        res = handLandmarker.detectForVideo(video, performance.now());
-      } catch (e) {
-        console.error("detectForVideo 异常:", e);
-      }
-      var hands = res && res.landmarks ? res.landmarks.length : 0;
-      // 调试日志：是否真的抓取到手
-      console.log("手部检测状态:", hands);
-      var g = classifyGesture(res && res.landmarks && res.landmarks[0]);
-
-      // 防抖：连续一致才采纳
-      if (g === pendingGesture) {
-        pendingCount++;
-      } else {
-        pendingGesture = g;
-        pendingCount = 1;
-      }
-      if (pendingCount >= CONSISTENT_FRAMES) {
-        applyAction(g);
-        if (g === "pinch") {
-          setStatus("抓取！🤏", "st-grab");
-        } else if (g === "heart") {
-          setStatus("💗 比心 · 爱心雨", "st-handed");
-        } else if (g === "fist") {
-          setStatus("✊ 握拳 · 聚合", "st-handed");
-        } else if (g === "open") {
-          setStatus("🖐 张开 · 散开", "st-handed");
-        } else {
-          setStatus("寻找手部...", "st-looking");
-        }
-      }
-    }
-    requestAnimationFrame(loopHand);
-  }
-
-  gestureBtn.addEventListener("click", startGesture);
-
-  // 关闭手势时释放摄像头
-  function stopGesture() {
-    gestureRunning = false;
-    if (handStream) handStream.getTracks().forEach(function (t) { t.stop(); });
-    if (handLandmarker) handLandmarker.close();
-    gestureBox.classList.remove("show");
-    gestureBtn.classList.remove("on");
-    gestureBtn.disabled = false;
-    gestureBtn.textContent = "✋ 开启手势";
-  }
-
-  // 页面卸载：释放摄像头 / 音频 / 爱心雨 / 烟花 / 几何体与材质，防止内存泄漏
+  // 页面卸载：释放音频 / 爱心雨 / 烟花 / 几何体与材质，防止内存泄漏
   function disposeScene() {
-    stopGesture();
     disposeAudio();
     disposeHeartRain();
     if (fwPts) resetFirework();
@@ -1961,10 +1694,10 @@ html,body{
       "tree.applyStructure('Layered');",
       "await tree.spiralRibbon();",
       "",
-      "// 手势控制：握拳聚合 / 张开散开",
-      "hands.onGesture = (g) => {",
-      "  tree.spread = g === 'open' ? 1 : 0;",
-      "};",
+      "// 自动编排：聚合 → 散开 → 烟花 → 爱心雨",
+      "autoPlay.loop(() => {",
+      "  tree.spread = phase === 'spread' ? 1 : 0;",
+      "});",
       "",
       "renderer.bloom(1.15);",
       "renderer.toneMapping = ACES;",
