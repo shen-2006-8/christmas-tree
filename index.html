@@ -2135,6 +2135,14 @@ html,body{
 }
 #toast.show{opacity:1;}
 
+/* 年份 / 圣诞倒计时角标 */
+.year-badge{
+  position:fixed;left:12px;bottom:10px;z-index:6;
+  font-size:12px;letter-spacing:.08em;color:rgba(215,228,246,.78);
+  text-shadow:0 1px 6px rgba(0,0,0,.6);pointer-events:none;
+}
+.year-badge b{color:#ffe9c2;font-weight:700;}
+
 /* ==================================================================
    六、拍立得照片（悬浮树前上方）
 ================================================================== */
@@ -2418,6 +2426,9 @@ html,body{
   <!-- 顶部提示 -->
   <div id="toast"></div>
 
+  <!-- 年份 / 圣诞倒计时角标 -->
+  <div class="year-badge" id="yearBadge"></div>
+
   <!-- 来信信纸弹窗 -->
   <div id="letterModal" class="modal hidden">
     <div class="modal-mask" data-close="letter"></div>
@@ -2451,6 +2462,9 @@ html,body{
   <input type="file" id="fileInput" accept="image/*" hidden />
 
   <div id="fatal">当前浏览器不支持 WebGL，无法打开圣诞树。</div>
+
+  <!-- 离线二维码生成库（同源托管，海报生成不依赖外部网络） -->
+  <script src="qrcode.min.js"></script>
 
 <script>
 /* ============================================================================
@@ -2960,6 +2974,8 @@ html,body{
   var treeLeft = makePoints(treeDataL, true);
   var treeRight = makePoints(treeDataR, true);
   var treePtsArr = [treeLeft, treeRight];
+  // 五幕开场期间先隐藏树体，待最后一幕再显形（开场跳过会在 finishIntro 中一并放开）
+  treeLeft.visible = false; treeRight.visible = false;
   var starPts = makePoints(starData, false);
 
   // ==========================================================================
@@ -3033,6 +3049,7 @@ html,body{
     var galaxyPts = new THREE.Points(geo, mat);
     galaxyGroup.add(galaxyPts);
     galaxyGroup.position.set(0, 1.2, -5.5);
+    galaxyGroup.scale.set(0.001, 0.001, 0.001); // 开场星盘汇聚前先收起
     scene.add(galaxyGroup);
   })();
 
@@ -3047,10 +3064,11 @@ html,body{
     "attribute float aSize;",
     "uniform float uTime;",
     "uniform float uPR;",
+    "uniform float uBoost;",
     "varying float vAlpha;",
     "void main(){",
     "  vec3 p = position;",
-    "  p.y = mod(position.y - uTime*aSpeed, 7.0);",
+    "  p.y = mod(position.y - uTime*aSpeed*(1.0+uBoost*2.0), 7.0);",
     "  p.x += sin(uTime*0.5 + aPhase*6.2831)*0.35;",
     "  p.z += cos(uTime*0.4 + aPhase*6.2831)*0.20;",
     "  vec4 mv = modelViewMatrix * vec4(p,1.0);",
@@ -3062,12 +3080,11 @@ html,body{
 
   var SNOW_FRAG = [
     "precision mediump float;",
+    "uniform sampler2D uTex;",
     "varying float vAlpha;",
     "void main(){",
-    "  vec2 q = gl_PointCoord*2.0-1.0;",
-    "  float r2 = dot(q,q);",
-    "  if(r2>1.0) discard;",
-    "  float a = exp(-r2*5.0)*vAlpha*0.85;",
+    "  vec4 tex = texture2D(uTex, gl_PointCoord);",
+    "  float a = tex.a * vAlpha * 0.85;",
     "  gl_FragColor = vec4(vec3(0.92,0.96,1.0)*a, a);",
     "}"
   ].join("\n");
@@ -3091,10 +3108,26 @@ html,body{
     snowGeo.setAttribute("aSpeed", new THREE.BufferAttribute(speed, 1));
     snowGeo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
   })();
+  // 六芒星飘雪贴图：中心亮点 + 六条星芒，替代原来的纯圆点
+  function makeStarTexture() {
+    var c = document.createElement("canvas"); c.width = c.height = 128;
+    var g = c.getContext("2d");
+    g.clearRect(0, 0, 128, 128);
+    g.translate(64, 64);
+    g.fillStyle = "#ffffff";
+    for (var k = 0; k < 6; k++) {
+      g.save(); g.rotate(k * Math.PI / 3);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(58, -3.2); g.lineTo(58, 3.2); g.closePath(); g.fill();
+      g.restore();
+    }
+    g.beginPath(); g.arc(0, 0, 15, 0, TAU); g.fill();
+    var tex = new THREE.CanvasTexture(c);
+    return tex;
+  }
   var snowMat = new THREE.ShaderMaterial({
     vertexShader: SNOW_VERT, fragmentShader: SNOW_FRAG,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uPR: { value: dpr } }
+    uniforms: { uTime: { value: 0 }, uPR: { value: dpr }, uBoost: { value: 0 }, uTex: { value: makeStarTexture() } }
   });
   var snowPts = new THREE.Points(snowGeo, snowMat);
   scene.add(snowPts);
@@ -4181,6 +4214,151 @@ html,body{
     }
   }
 
+  // ==========================================================================
+  // 模块 2.10：五幕电影开场 + 剧情运镜 + 摇一摇联动
+  // ==========================================================================
+  function _lerp(a, b, k) { return a + (b - a) * k; }
+
+  var intro = { active: false, t: 0, DUR: 9.0, finished: false };
+  // 五幕剧情相机关键帧：p 位置 / t 注视目标
+  var CAM_KEYS = [
+    { p: [0, 3.8, 15], t: [0, 2.7, 0] },
+    { p: [4.6, 5.4, 9.0], t: [0, 2.7, 0] },
+    { p: [0, 2.0, 10.5], t: [0, 1.4, 0] },
+    { p: [-3.6, 3.0, 11.0], t: [0, 2.7, 0] },
+    { p: [3.0, 4.8, 10.0], t: [0, 2.7, 0] },
+    { p: [0, 3.8, 15], t: [0, 2.7, 0] }
+  ];
+
+  // 彗星（发光头 + 尾迹粒子）
+  var cometGroup = new THREE.Group();
+  var cometHead = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeGlowTexture(), color: 0xfff2d8, transparent: true, opacity: 0.95,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  cometHead.scale.set(1.6, 1.6, 1);
+  cometGroup.add(cometHead);
+  var TRAIL_N = 40;
+  var trailGeo = new THREE.BufferGeometry();
+  var trailPos = new Float32Array(TRAIL_N * 3);
+  trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
+  var trailMat = new THREE.PointsMaterial({ color: 0xffe9c2, size: 0.16, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+  var trailPts = new THREE.Points(trailGeo, trailMat);
+  cometGroup.add(trailPts);
+  cometGroup.visible = false;
+  scene.add(cometGroup);
+
+  // 幕2：落地成雾的地面雾团
+  var MIST_N = 260;
+  var mistGeo = new THREE.BufferGeometry();
+  var mistPos = new Float32Array(MIST_N * 3), mistSeed = new Float32Array(MIST_N);
+  for (var mi = 0; mi < MIST_N; mi++) { mistSeed[mi] = Math.random(); }
+  mistGeo.setAttribute("position", new THREE.BufferAttribute(mistPos, 3));
+  var mistMat = new THREE.PointsMaterial({ color: 0xc9d8ff, size: 0.22, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  var mistPts = new THREE.Points(mistGeo, mistMat);
+  mistPts.visible = false; scene.add(mistPts);
+
+  // 幕4：沿树身盘旋上升的螺旋光带
+  var HELIX_N = 220;
+  var helixGeo = new THREE.BufferGeometry();
+  var helixPos = new Float32Array(HELIX_N * 3);
+  helixGeo.setAttribute("position", new THREE.BufferAttribute(helixPos, 3));
+  var helixMat = new THREE.PointsMaterial({ color: 0xbfe0ff, size: 0.14, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  var helixBand = new THREE.Points(helixGeo, helixMat);
+  helixBand.visible = false; scene.add(helixBand);
+
+  function startIntro() {
+    intro.active = true; intro.t = 0;
+    treePtsArr.forEach(function (v) { v.visible = false; });
+    galaxyGroup.scale.set(0.001, 0.001, 0.001);
+    controls.enabled = false;
+  }
+  function finishIntro(skip) {
+    intro.active = false; intro.finished = true;
+    cometGroup.visible = false; mistPts.visible = false; helixBand.visible = false;
+    treePtsArr.forEach(function (v) { v.visible = true; });
+    galaxyGroup.scale.set(1, 1, 1);
+    controls.enabled = true; entered = true; lastActT = clock.getElapsedTime();
+  }
+
+  function updateIntro(dt) {
+    if (!intro.active) return;
+    intro.t += dt;
+    var k = Math.min(1, intro.t / intro.DUR);
+    // 剧情相机：按五幕关键帧分段插值
+    var segs = CAM_KEYS.length - 1, f = k * segs, i = Math.min(segs - 1, Math.floor(f)), fk = f - i;
+    var a = CAM_KEYS[i], b = CAM_KEYS[i + 1];
+    camera.position.set(_lerp(a.p[0], b.p[0], fk), _lerp(a.p[1], b.p[1], fk), _lerp(a.p[2], b.p[2], fk));
+    controls.target.set(_lerp(a.t[0], b.t[0], fk), _lerp(a.t[1], b.t[1], fk), _lerp(a.t[2], b.t[2], fk));
+
+    // 幕1 彗星拖尾：自右上划向树底
+    var cometOn = intro.t < 1.6;
+    cometGroup.visible = cometOn;
+    if (cometOn) {
+      var ck = Math.min(1, intro.t / 1.6);
+      cometHead.position.set(_lerp(6, 0, ck), _lerp(8, 1.2, ck), _lerp(2, 0, ck));
+      for (var ti = 0; ti < TRAIL_N; ti++) {
+        var back = ti / TRAIL_N;
+        trailPos[ti * 3] = cometHead.position.x - back * 2.2;
+        trailPos[ti * 3 + 1] = cometHead.position.y - back * 0.6;
+        trailPos[ti * 3 + 2] = cometHead.position.z - back * 0.8;
+      }
+      trailGeo.attributes.position.needsUpdate = true;
+    }
+    // 幕2 落地成雾：雾团炸开扩散后淡出
+    var mistOn = intro.t >= 1.6 && intro.t < 3.0;
+    mistPts.visible = mistOn;
+    if (mistOn) {
+      var mk = Math.min(1, (intro.t - 1.6) / 1.4);
+      mistMat.opacity = 0.5 * (1 - mk);
+      for (var mi2 = 0; mi2 < MIST_N; mi2++) {
+        var ang = mistSeed[mi2] * TAU, rad = 0.3 + mk * 2.4;
+        mistPos[mi2 * 3] = Math.cos(ang) * rad;
+        mistPos[mi2 * 3 + 1] = 0.2 + mistSeed[mi2] * 0.8 * mk;
+        mistPos[mi2 * 3 + 2] = Math.sin(ang) * rad;
+      }
+      mistGeo.attributes.position.needsUpdate = true;
+    }
+    // 幕3 星盘汇聚：银河盘由 0 放大到 1
+    var galaxyK = THREE.MathUtils.clamp((intro.t - 3.0) / 1.6, 0, 1);
+    galaxyGroup.scale.set(galaxyK, galaxyK, galaxyK);
+    // 幕4 螺旋光带：沿树身盘旋上升
+    var helixOn = intro.t >= 4.6 && intro.t < 7.2;
+    helixBand.visible = helixOn;
+    if (helixOn) {
+      var hk = Math.min(1, (intro.t - 4.6) / 2.6);
+      helixMat.opacity = 0.9 * Math.sin(Math.PI * hk);
+      for (var hi = 0; hi < HELIX_N; hi++) {
+        var rt = hi / HELIX_N, hy = rt * HEIGHT * 0.98, hr = BASE_R * (1 - hy / HEIGHT) * 1.05 + 0.1;
+        var hang = rt * 9 * TAU;
+        helixPos[hi * 3] = Math.cos(hang) * hr;
+        helixPos[hi * 3 + 1] = hy * hk;
+        helixPos[hi * 3 + 2] = Math.sin(hang) * hr;
+      }
+      helixGeo.attributes.position.needsUpdate = true;
+    }
+    // 幕5 树体显形定格
+    if (intro.t >= 7.2) treePtsArr.forEach(function (v) { v.visible = true; });
+    if (intro.t >= intro.DUR) finishIntro(false);
+  }
+
+  // ---- 摇一摇：加速度峰值超阈值 → 烟花 + 雪加速 + 短暂抖动 ----
+  var shakeBoost = 0, shakeT = 0, lastShakeFw = 0, shakeBuf = [];
+  function onShake() {
+    shakeBoost = 1; shakeT = 1;
+    if (clock && clock.getElapsedTime() - lastShakeFw > 6) { lastShakeFw = clock.getElapsedTime(); triggerFirework(); }
+  }
+  window.addEventListener("devicemotion", function (e) {
+    var a = e.accelerationIncludingGravity || e.acceleration; if (!a) return;
+    var m = Math.sqrt((a.x || 0) * (a.x || 0) + (a.y || 0) * (a.y || 0) + (a.z || 0) * (a.z || 0));
+    var now = performance.now(); shakeBuf.push({ t: now, m: m });
+    while (shakeBuf.length && now - shakeBuf[0].t > 400) shakeBuf.shift();
+    if (shakeBuf.length >= 4) {
+      var mx = 0; for (var s = 0; s < shakeBuf.length; s++) mx = Math.max(mx, shakeBuf[s].m);
+      if (mx > 13) onShake();
+    }
+  }, { passive: true });
+
   // 模块 3：聚合 / 散开 阻尼缓动 与 动画循环
   // targetSpread: 0 聚合(树)  1 散开(星云)
   // ==========================================================================
@@ -4253,15 +4431,28 @@ html,body{
     updateHeartRain(dt);
     if (ENABLE_AUTO && morphStage === "idle") updateAuto(dt); // 默认关闭自动编排：仅用户主动触发特效
 
+    // 五幕开场：剧情相机与演员状态推进（开场期间不进入空闲环绕）
+    updateIntro(dt);
+
+    // 摇一摇：雪加速强度衰减；抖动余量衰减
+    shakeBoost += (0 - shakeBoost) * 0.05;
+    snowMat.uniforms.uBoost.value = shakeBoost;
+    shakeT = Math.max(0, shakeT - dt * 1.5);
+
     // 空闲电影运镜：拆信封后、3 秒无操作才缓慢环绕；拖动时 markAct() 会立刻置 false
-    controls.autoRotate = entered && morphStage === "idle" && (t - lastActT) > 3;
+    controls.autoRotate = entered && !intro.active && morphStage === "idle" && (t - lastActT) > 3;
     controls.update();
-    // 自动穿越：沿当前视线方向缩放距离（不改动方位/俯仰），兼容手动拖拽
-    fly += (flyTarget - fly) * Math.min(1, dt * 1.2);
-    var gDir = camera.position.clone().sub(controls.target);
-    var gWant = BASE_DIST - fly * (BASE_DIST - 6.5);
-    gDir.setLength(gWant);
-    camera.position.copy(controls.target).add(gDir);
+    // 开场剧情运镜期间跳过自动穿越距离缩放，避免覆盖关键帧
+    if (!intro.active) {
+      fly += (flyTarget - fly) * Math.min(1, dt * 1.2);
+      var gDir = camera.position.clone().sub(controls.target);
+      var gWant = BASE_DIST - fly * (BASE_DIST - 6.5);
+      gDir.setLength(gWant);
+      camera.position.copy(controls.target).add(gDir);
+      // 手持微晃：低频、微幅度，脱离机械感（不影响取景判断）
+      camera.position.x += Math.sin(t * 0.7) * 0.015;
+      camera.position.y += Math.cos(t * 0.9 + 1.3) * 0.012;
+    }
     composer.render();
   }
 
@@ -4571,31 +4762,57 @@ html,body{
   window.addEventListener("touchend", scheduleResume);
   controls.autoRotateSpeed = 0.45;
 
-  // ---- 分享海报：同帧渲染后立刻取帧（移动端无需 preserveDrawingBuffer，不额外耗显存）----
+  // ---- 分享海报：同帧渲染后同步取帧；空白/异常时走离屏 RT 读像素兜底，避免个别机型取到暗帧 ----
   var SHARE_URL = (location.origin + location.pathname).replace(/index\.html$/, "");
+
+  function captureFrame() {
+    try {
+      var d = renderer.domElement.toDataURL("image/jpeg", 0.92);
+      if (d && d.length > 1000) return d;
+    } catch (e) { /* 落到离屏兜底 */ }
+    try {
+      var rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.UnsignedByteType });
+      renderer.setRenderTarget(rt);
+      renderer.render(scene, camera);
+      var w = rt.width, h = rt.height, buf = new Uint8Array(w * h * 4);
+      renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+      renderer.setRenderTarget(null);
+      var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      var cx = cv.getContext("2d");
+      var img = cx.createImageData(w, h);
+      for (var i = 0; i < buf.length; i += 4) { img.data[i] = buf[i]; img.data[i+1] = buf[i+1]; img.data[i+2] = buf[i+2]; img.data[i+3] = 255; }
+      cx.putImageData(img, 0, 0);
+      rt.dispose();
+      return cv.toDataURL("image/jpeg", 0.92);
+    } catch (e2) { return null; }
+  }
+
+  // 离线二维码：本地生成模块矩阵直接绘制，不再请求 api.qrserver.com
+  function drawQrLocal(g, text, x, y, size) {
+    try {
+      if (typeof qrcode === "undefined") return false;
+      var qr = qrcode(0, "M");
+      qr.addData(text); qr.make();
+      var n = qr.getModuleCount(), cell = size / n;
+      g.fillStyle = "#ffffff"; g.fillRect(x - 3, y - 3, size + 6, size + 6);
+      g.fillStyle = "#0a1120";
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) g.fillRect(x + c * cell, y + r * cell, Math.ceil(cell), Math.ceil(cell));
+      }
+      return true;
+    } catch (e) { return false; }
+  }
 
   function makePoster() {
     if (posterBusy) return;
     posterBusy = true;
     toast("正在生成分享海报…");
     composer.render();
-    var shot = null;
-    try { shot = renderer.domElement.toDataURL("image/jpeg", 0.92); } catch (e) { shot = null; }
-    var qr = new Image();
-    qr.crossOrigin = "anonymous";
-    var done = false;
-    function go(img) {
-      if (done) return;
-      done = true;
-      drawPoster(shot, img);
-    }
-    qr.onload = function () { go(qr); };
-    qr.onerror = function () { go(null); };
-    qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=1&data=" + encodeURIComponent(SHARE_URL);
-    setTimeout(function () { go(null); }, 2500);   // 二维码加载失败不阻断海报
+    var shot = captureFrame();
+    drawPoster(shot);
   }
 
-  function drawPoster(shot, qrImg) {
+  function drawPoster(shot) {
     var W = 750, H = 1200;
     var cv = document.createElement("canvas");
     cv.width = W; cv.height = H;
@@ -4642,12 +4859,9 @@ html,body{
     g.textAlign = "left";
     g.fillText("长按图片保存 · 扫码看同款星河圣诞树", 70, 1052);
 
-    if (qrImg) {
-      try {
-        g.fillStyle = "#ffffff";
-        g.fillRect(W - 218, 1006, 152, 152);
-        g.drawImage(qrImg, W - 212, 1012, 140, 140);
-      } catch (e) { /* 二维码绘制失败就当没有 */ }
+    if (!drawQrLocal(g, SHARE_URL, W - 212, 1012, 140)) {
+      // 二维码本地生成失败：留白，不阻断海报
+      g.fillStyle = "#0a1120"; g.fillRect(W - 218, 1006, 152, 152);
     }
     try {
       posterImg.src = cv.toDataURL("image/jpeg", 0.92);
@@ -4694,10 +4908,14 @@ html,body{
     envelope.classList.add("opening");
     setTimeout(function () {
       envelope.classList.add("env-hidden");
-      entered = true;
-      controls.enabled = true;
+      startIntro(); // 进入五幕电影开场；播完或点按任意处跳过，再交还交互
     }, 600);
   });
+
+  // 开场期间点按屏幕任意位置 → 跳过开场，直接进入最终状态，不破坏后续交互
+  window.addEventListener("pointerdown", function () {
+    if (intro.active) finishIntro(true);
+  }, { passive: true });
 
   // ==========================================================================
   // 模块 7：自动播放编排（无需手势，按时间轴循环：聚合 → 散开 → 烟花 → 爱心雨）
@@ -4830,6 +5048,16 @@ html,body{
 
   animate();
   typeLines();
+
+  // 年份 / 圣诞倒计时角标
+  (function () {
+    var badge = document.getElementById("yearBadge"); if (!badge) return;
+    var now = new Date();
+    var xmas = new Date(now.getFullYear(), 11, 25);
+    if (now > xmas) xmas = new Date(now.getFullYear() + 1, 11, 25);
+    var days = Math.max(0, Math.ceil((xmas - now) / 86400000));
+    badge.innerHTML = "<b>" + now.getFullYear() + "</b> · 距圣诞还有 " + days + " 天";
+  })();
 
   // 调试/自检接口：可在控制台手动切换聚合(0)/散开(1)
   window.__christmas = {
