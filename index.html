@@ -4456,7 +4456,7 @@ html,body{
   // ==========================================================================
   function _lerp(a, b, k) { return a + (b - a) * k; }
 
-  var intro = { active: false, t: 0, DUR: 9.0, finished: false };
+  var intro = { active: false, t: 0, DUR: 7.4, finished: false };
   // 五幕剧情相机关键帧：p 位置 / t 注视目标
   var CAM_KEYS = [
     { p: [0, 3.8, 15], t: [0, 2.7, 0] },
@@ -4574,8 +4574,9 @@ html,body{
       }
       helixGeo.attributes.position.needsUpdate = true;
     }
+    if (intro.t >= 3.4) treePtsArr.forEach(function (v) { v.visible = true; });
     // 幕5 树体显形定格
-    if (intro.t >= 7.2) treePtsArr.forEach(function (v) { v.visible = true; });
+    // 树体提前显形：第 3.4s 就让完整粉金树站住，后面光带继续绕树，避免首屏停在黑屏/光团
     if (intro.t >= intro.DUR) finishIntro(false);
   }
 
