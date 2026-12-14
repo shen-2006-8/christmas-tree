@@ -2155,37 +2155,51 @@ html,body{
 ================================================================== */
 #envelope{
   position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;
-  background:radial-gradient(ellipse at 50% 35%, #0d1a2a 0%, #03070f 65%, #010306 100%);
+  background:radial-gradient(ellipse at 50% 35%, #1c1320 0%, #0a0710 65%, #030205 100%);
   transition:opacity .5s ease;
 }
 #envelope.env-hidden{opacity:0;pointer-events:none;}
 .env-stage{display:flex;flex-direction:column;align-items:center;}
-.env-card{position:relative;width:min(72vw,320px);height:210px;perspective:900px;}
-.env-flap{
-  position:absolute;left:0;top:0;width:100%;height:0;
-  border-left:min(36vw,160px) solid transparent;
-  border-right:min(36vw,160px) solid transparent;
-  border-top:105px solid #2b4a6b;
-  transform-origin:top center;transition:transform .5s ease;z-index:3;
-}
+.env-card{position:relative;width:min(76vw,330px);height:220px;perspective:1000px;}
+/* 信封主体：暖奶纸 */
 .env-body{
-  position:absolute;left:0;bottom:0;width:100%;height:168px;
-  background:linear-gradient(160deg,#e9f1fb 0%,#cfe2f6 100%);
-  border-radius:10px;box-shadow:0 22px 50px rgba(0,0,0,.55),0 0 34px rgba(143,196,255,.18);
+  position:absolute;left:0;bottom:0;width:100%;height:176px;
+  background:linear-gradient(165deg,#f7ecd6 0%,#ecd7b2 100%);
+  border-radius:12px;overflow:hidden;
+  box-shadow:0 24px 55px rgba(0,0,0,.6),0 0 36px rgba(255,180,120,.14);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
 }
+/* 左右封口折页 */
+.env-body::before,.env-body::after{
+  content:"";position:absolute;top:0;width:50%;height:100%;
+  background:linear-gradient(150deg,#e6d1a8 0%,#d8bd8c 100%);
+}
+.env-body::before{left:0;clip-path:polygon(0 0,100% 50%,0 100%);}
+.env-body::after{right:0;clip-path:polygon(100% 0,0 50%,100% 100%);}
+/* 顶部翻盖：酒红三角，左右严格对齐信封宽度 */
+.env-flap{
+  position:absolute;left:0;top:0;width:100%;height:104px;z-index:3;
+  background:linear-gradient(180deg,#8a3340 0%,#5e212c 100%);
+  clip-path:polygon(0 0,100% 0,50% 100%);
+  transform-origin:top center;transition:transform .5s ease;
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.3));
+}
+/* 红蜡印章 */
 .env-seal{
-  width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:30px;color:#fff;background:radial-gradient(circle at 35% 30%,#ff7a86,#c8273a 70%);
-  box-shadow:0 6px 18px rgba(200,39,58,.5),0 0 22px rgba(255,85,102,.45);
+  position:relative;z-index:4;
+  width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:30px;color:#fff;
+  background:radial-gradient(circle at 35% 30%,#d64552,#8f1d2c 72%);
+  border:2px solid rgba(255,214,150,.55);
+  box-shadow:0 6px 18px rgba(143,29,44,.55),0 0 22px rgba(214,69,82,.4);
   cursor:pointer;transition:transform .25s ease,box-shadow .25s ease;
   animation:sealPulse 2s ease-in-out infinite;
 }
 .env-seal:hover,.env-seal:active{transform:scale(1.1);}
-.env-hint{color:#33506e;font-size:13px;letter-spacing:2px;}
+.env-hint{position:relative;z-index:4;color:#6b4a35;font-size:13px;letter-spacing:2px;}
 #envelope.opening .env-flap{transform:rotateX(-180deg);}
 #envelope.opening .env-card{animation:envFloat .6s ease forwards;}
-@keyframes sealPulse{0%,100%{box-shadow:0 6px 18px rgba(200,39,58,.5),0 0 16px rgba(255,85,102,.35);}50%{box-shadow:0 6px 22px rgba(200,39,58,.6),0 0 30px rgba(255,85,102,.6);}}
+@keyframes sealPulse{0%,100%{box-shadow:0 6px 18px rgba(143,29,44,.5),0 0 16px rgba(214,69,82,.32);}50%{box-shadow:0 6px 22px rgba(143,29,44,.6),0 0 30px rgba(214,69,82,.55);}}
 @keyframes envFloat{to{transform:translateY(-30px) scale(.92);opacity:0;}}
 
 /* ==================================================================
