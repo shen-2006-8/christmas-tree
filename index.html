@@ -2127,6 +2127,7 @@ html,body{
 }
 #gDiag .ok{color:#8ff0c0;}
 #gDiag .bad{color:#ff9aa8;}
+#gHint{font-size:9.5px;line-height:1.5;color:#8a9bb5;max-width:178px;text-align:center;}
 
 /* 右上角悬浮：主题切换 / 静音 */
 .top-right{
@@ -2341,7 +2342,8 @@ html,body{
   .gesture-box{right:10px;bottom:112px;}
   .gp-wrap{width:126px;height:94px;}
   #gestureLabel{font-size:10.5px;max-width:150px;}
-  #gDiag{font-size:9px;max-width:150px;}
+  #gDiag{font-size:8.5px;max-width:152px;}
+  #gHint{font-size:8.5px;max-width:152px;}
 
   .letter-card{padding:22px 18px;}
   .album-nav.prev{left:2px;}
@@ -2423,6 +2425,7 @@ html,body{
     </div>
     <div id="gestureLabel" class="st-idle">等待开启手势</div>
     <div id="gDiag">摄像头: - | 模型: - | 推理帧: 0 | 检测到手: 0 | 捏合比: -</div>
+    <div id="gHint">手掌完整放在小窗中央 · 光线充足 · 距镜头 30~50cm</div>
   </div>
 
   <!-- 右上角：主题切换 / 静音 -->
@@ -2522,10 +2525,10 @@ html,body{
   var GALAXY_COUNT = highEnd ? 2600 : (IS_MOBILE ? 700 : 1200);   // 仙女座银河螺旋背景盘
   var AURORA_OCT = highEnd ? 4 : (IS_MOBILE ? 2 : 3);             // 极光 fbm 噪声阶数
 
-  // ---- 亮度安全系数（移动端统一压暗，从源头阻止「加法混合叠爆成白」）----
-  var BRIGHT = IS_MOBILE ? 0.42 : 0.80;       // 粒子亮度乘子（原硬编码为 1.0）
-  var AURORA_GAIN = IS_MOBILE ? 0.26 : 0.55;  // 极光天幕亮度（移动端较原版 -74%，满足「降 70% 以上」）
-  var GLOW_GAIN = IS_MOBILE ? 0.18 : 0.42;    // 地面光晕/反光亮度乘子
+  // ---- 亮度安全系数（移动端压暗防过曝，但回调到"看得清树"的量级）----
+  var BRIGHT = IS_MOBILE ? 0.68 : 0.80;       // 粒子亮度乘子（片元内仍保留 min(col,0.85) 上限）
+  var AURORA_GAIN = IS_MOBILE ? 0.40 : 0.55;  // 极光天幕亮度（较初版 -0.6，仍有 uFace 朝向淡出 + 0.60 上限）
+  var GLOW_GAIN = IS_MOBILE ? 0.26 : 0.42;    // 地面光晕/反光亮度乘子
   var USE_MIRROR = !IS_MOBILE;                // 移动端关闭地面镜像树（倒置暗环 + 大面积白光来源）
   // 自动编排（聚合→散开→烟花→爱心雨）：默认关闭，只有显式 ?auto=1 且在桌面端才跑
   var ENABLE_AUTO = params.get("auto") === "1" && !IS_MOBILE;
@@ -2587,7 +2590,7 @@ html,body{
   renderer.setSize(window.innerWidth, window.innerHeight);
   // ACES 色调映射；移动端降低曝光，避免天幕/地面光晕先被推到 1.0 以上
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = IS_MOBILE ? 0.66 : 0.95;
+  renderer.toneMappingExposure = IS_MOBILE ? 0.84 : 0.95;
 
   var scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x02040a, 0.045);
@@ -2642,9 +2645,9 @@ html,body{
   composer._pixelRatio = renderer.getPixelRatio();
   composer.addPass(new THREE.RenderPass(scene, camera));
   // Bloom 参数按机型分级：高端完整辉光；移动端抬阈值 + 压强度/半径（只让最亮的芯发光，不做大面积雾化）
-  var bloomStrength = IS_MOBILE ? 0.16 : (highEnd ? 0.60 : 0.35);
-  var bloomRadius = IS_MOBILE ? 0.18 : (highEnd ? 0.55 : 0.40);
-  var bloomThreshold = IS_MOBILE ? 0.90 : (highEnd ? 0.62 : 0.65);
+  var bloomStrength = IS_MOBILE ? 0.30 : (highEnd ? 0.60 : 0.35);
+  var bloomRadius = IS_MOBILE ? 0.22 : (highEnd ? 0.55 : 0.40);
+  var bloomThreshold = IS_MOBILE ? 0.80 : (highEnd ? 0.62 : 0.65);
   var bloom = new THREE.UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
     bloomStrength, bloomRadius, bloomThreshold
@@ -4430,6 +4433,11 @@ html,body{
   var lastFired = null;       // 同一手势只触发一次，回落到 none 才解锁
   var camState = "-";
   var modelState = "-";
+  var lmCount = 0;            // 最近一帧模型真正输出的手数量（0 = 模型没给出结果，不是阈值问题）
+  var zeroLmFrames = 0;       // 连续 0 检测的推理帧数，用于把"模型不输出"和"阈值太严"分开
+  var videoInfo = "-";        // 实际取到的分辨率 / readyState
+  var procCanvas = document.createElement("canvas");  // 送帧专用降采样画布
+  var procCtx = null;
 
   // 多 CDN 回退：jsDelivr / unpkg / jsDelivr(fastly)，单一 CDN 在微信 / 部分移动 WebView 会被拦，导致永远没反应
   var HANDS_VER = "@mediapipe/hands@0.4.1675469240";
@@ -4453,15 +4461,17 @@ html,body{
     gestureLabel.className = cls || "st-idle";
   }
 
-  // 诊断面板：摄像头 / 模型 / 推理帧 / 检测到手 / 捏合比，失败直接摊出错误名
+  // 诊断面板：摄像头 / 模型 / 推理帧 / 检测到手 / lm / 捏合比 / 视频尺寸
   function renderDiag() {
     if (!gDiagEl) return;
     var camCls = camState === "OK" ? "ok" : (camState === "-" ? "" : "bad");
     var modCls = modelState === "OK" ? "ok" : (modelState === "-" ? "" : "bad");
+    var lmCls = lmCount > 0 ? "ok" : (inferFrames > 0 ? "bad" : "");
     var p = (lastPinch === null || lastPinch === undefined) ? "-" : lastPinch.toFixed(2);
     gDiagEl.innerHTML =
       '摄像头: <span class="' + camCls + '">' + camState + '</span> | 模型: <span class="' + modCls + '">' + modelState + '</span><br>' +
-      '推理帧: ' + inferFrames + ' | 检测到手: ' + handsDetected + ' | 捏合比: ' + p;
+      '推理帧: ' + inferFrames + ' | 检测到手: ' + handsDetected + ' | 捏合比: ' + p + '<br>' +
+      'lm: <span class="' + lmCls + '">' + lmCount + '</span> | video: ' + videoInfo;
   }
   renderDiag();
 
@@ -4484,10 +4494,10 @@ html,body{
       if (i > 0 && d < 1.05) curled++;                   // 中指/无名指/小指是否蜷曲（比心判定用）
     }
     var spreadRatio = sum / tips.length;
-    if (pinch < 0.44 && curled >= 2) return { g: "heart", pinch: pinch };  // 比心：拇指食指靠拢 + 其余三指蜷曲
-    if (pinch < 0.36) return { g: "pinch", pinch: pinch };
-    if (spreadRatio > 1.45) return { g: "open", pinch: pinch };
-    if (spreadRatio < 0.80) return { g: "fist", pinch: pinch };
+    if (pinch < 0.46 && curled >= 2) return { g: "heart", pinch: pinch };  // 比心：拇指食指靠拢 + 其余三指蜷曲
+    if (pinch < 0.40) return { g: "pinch", pinch: pinch };
+    if (spreadRatio > 1.35) return { g: "open", pinch: pinch };
+    if (spreadRatio < 0.85) return { g: "fist", pinch: pinch };
     return { g: "none", pinch: pinch };
   }
 
@@ -4568,19 +4578,29 @@ html,body{
     hands = new window.Hands({ locateFile: function (f) { return handsBase + f; } });
     hands.setOptions({
       maxNumHands: 1,
-      modelComplexity: 0,          // 移动端用轻量模型
-      minDetectionConfidence: 0.55,
-      minTrackingConfidence: 0.5,
-      selfieMode: false
+      modelComplexity: 1,            // 切回 Full 模型：Lite 对"小手占比"极不敏感，是检测到手恒为 0 的主因之一
+      minDetectionConfidence: 0.5,   // 首次检出阈值放松
+      minTrackingConfidence: 0.4,    // 跟踪阈值放松，允许轻微抖动继续跟踪
+      selfieMode: false              // 输入是原始（未镜像）帧，镜像只做在画中画 canvas 上，避免二次翻转坐标错乱
     });
     hands.onResults(onHandResults);
+    // 送帧专用的小画布：统一缩到 512×384 再喂模型，避免手机默认 1080p/4K 让手在画面里占比过小
+    procCanvas.width = 512; procCanvas.height = 384;
+    procCtx = procCanvas.getContext("2d");
   }
 
   // 结果回调：只在这里做判定 / 骨架 / 诊断，循环本身仍由 rAF 驱动
   function onHandResults(results) {
     inferFrames++;
-    var lm = (results && results.multiHandLandmarks && results.multiHandLandmarks[0]) || null;
+    var arr = (results && results.multiHandLandmarks) ? results.multiHandLandmarks : null;
+    lmCount = arr ? arr.length : 0;                      // 模型真正输出的手数量
+    var lm = (arr && arr[0]) || null;
     handsDetected = lm ? 1 : 0;
+    if (lm) zeroLmFrames = 0; else zeroLmFrames++;
+    // 连续 90 推理帧都输出 0：说明是模型没给结果（资产/输入问题），不是阈值太严，明确提示而非静默
+    if (zeroLmFrames === 90 && inferFrames > 0) {
+      setGStatus("画面已就绪但模型未输出（lm=0）：请把手掌完整放入小窗中央", "st-err");
+    }
     drawSkeleton(lm);
     var cl = classifyGesture(lm);
     lastPinch = cl.pinch;
@@ -4607,6 +4627,7 @@ html,body{
     btnGesture.disabled = true;
     camState = "-"; modelState = "加载中";
     inferFrames = 0; handsDetected = 0; lastPinch = null;
+    lmCount = 0; zeroLmFrames = 0;
     setGStatus("正在加载手势模型…", "st-looking");
     renderDiag();
     try {
@@ -4622,7 +4643,15 @@ html,body{
       setGStatus("正在打开摄像头…", "st-looking");
 
       handStream = await withTimeout(navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
+        // 显式 4:3 / 640×480：手机默认常给 1080p 甚至 4K，手在画面里占比过小是"检测到手=0"的常见诱因
+        video: {
+          facingMode: "user",
+          width: { ideal: 640, max: 960 },
+          height: { ideal: 480, max: 720 },
+          aspectRatio: { ideal: 4 / 3 },
+          frameRate: { ideal: 24, max: 30 }
+        },
+        audio: false
       }), 10000, "摄像头打开超时");
 
       // 移动端必需：muted + playsinline + 真的开始播放，否则 hands.send 拿到的是黑帧
@@ -4640,6 +4669,12 @@ html,body{
       });
       await videoEl.play();  // 必须真正播放
       if (!videoEl.videoWidth) throw new Error("摄像头画面尺寸为 0");
+
+      // 把真实取到的分辨率 / 帧率摊到诊断行上（判断是"模型不输出"还是"取景不对"）
+      var st = handStream.getVideoTracks()[0];
+      var ss = st && st.getSettings ? st.getSettings() : {};
+      videoInfo = videoEl.videoWidth + "x" + videoEl.videoHeight +
+        (ss.frameRate ? " @" + Math.round(ss.frameRate) + "fps" : "");
       camState = "OK";
       gestureRunning = true;
       gestureBox.classList.add("show");
@@ -4673,9 +4708,16 @@ html,body{
     if (gestureBusy) { rafId = requestAnimationFrame(loopHand); return; }
     if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.currentTime !== lastVideoTime) {
       lastVideoTime = videoEl.currentTime;
+      // 关键修复：不再直喂 video，而是居中裁成 4:3 并降采样到 512×384 再送模型。
+      // 手机常给出 1080p/4K，手在整帧里占比过小，MediaPipe 直接检测不到；统一尺寸后同一距离下手的相对面积稳定。
+      var vw = videoEl.videoWidth, vh = videoEl.videoHeight;
+      var cw = procCanvas.width, ch = procCanvas.height;
+      var scale = Math.max(cw / vw, ch / vh);
+      var sw = cw / scale, sh = ch / scale;
+      procCtx.drawImage(videoEl, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, cw, ch);
       gestureBusy = true;
       Promise.resolve()
-        .then(function () { return hands.send({ image: videoEl }); })
+        .then(function () { return hands.send({ image: procCanvas }); })
         .catch(function (e) {
           modelState = "推理失败";
           setGStatus("推理异常：" + (e && e.message ? e.message : e), "st-err");
@@ -4699,6 +4741,7 @@ html,body{
     btnGesture.disabled = false;
     btnGesture.textContent = "✋ 开启手势";
     lastFired = null; pendingGesture = "none"; pendingCount = 0;
+    lmCount = 0; handsDetected = 0; lastPinch = null; zeroLmFrames = 0;
     setGStatus("等待开启手势", "st-idle");
   }
 
