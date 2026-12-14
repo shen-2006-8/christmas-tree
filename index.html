@@ -2230,6 +2230,7 @@ html,body{
   var COUNT_TREE = highEnd ? 15000 : 6000;     // 每棵树：树体 + 光柱 + 丝带 + 爱心（双树并排，合计与原单树相当）
   var COUNT_STAR = highEnd ? 2500 : 1200;     // 背景星空
   var COUNT_GROUND = highEnd ? 1500 : 700;    // 底部水平反光粒子场
+  var GALAXY_COUNT = highEnd ? 2600 : 1200;   // 仙女座银河螺旋背景盘
 
   // 场景尺寸（Three 单位）
   var HEIGHT = 5.6;
@@ -2302,6 +2303,11 @@ html,body{
   controls.minDistance = 5;
   controls.maxDistance = 20;
   controls.enablePan = false;
+
+  // 自动镜头穿越：散开段前推进星系，烟花段拉回；只改视线距离，不重置方位/俯仰，兼容手动拖拽
+  var BASE_DIST = camera.position.distanceTo(controls.target);
+  var fly = 0;
+  var flyTarget = 0;
 
   // ---- 后期：Bloom 泛光 ----
   var composer = new THREE.EffectComposer(renderer);
@@ -2587,6 +2593,80 @@ html,body{
   var treeRight = makePoints(treeDataR, true);
   var treePtsArr = [treeLeft, treeRight];
   var starPts = makePoints(starData, false);
+
+  // ==========================================================================
+  // 模块 2.4：仙女座银河螺旋盘（纵深背景，核亮外缘淡，缓慢自转）
+  // ==========================================================================
+  var GALAXY_VERT = [
+    "attribute float aRad;",
+    "attribute float aSize;",
+    "uniform float uTime;",
+    "uniform float uPR;",
+    "uniform float uDim;",
+    "uniform vec3 uCore;",
+    "uniform vec3 uEdge;",
+    "varying vec3 vColor;",
+    "varying float vAlpha;",
+    "void main(){",
+    "  vec3 p = position;",
+    "  p.x += 0.02*sin(uTime*0.5 + aRad*6.2831);",
+    "  p.z += 0.02*cos(uTime*0.45 + aRad*6.2831);",
+    "  vec4 mv = modelViewMatrix*vec4(p,1.0);",
+    "  gl_Position = projectionMatrix*mv;",
+    "  gl_PointSize = aSize*uPR*(90.0/-mv.z)*(0.55+0.45*(1.0-aRad));",
+    "  vColor = mix(uCore, uEdge, aRad);",
+    "  vAlpha = (0.22+0.5*(1.0-aRad))*uDim;",
+    "}"
+  ].join("\n");
+  var GALAXY_FRAG = [
+    "precision mediump float;",
+    "varying vec3 vColor;",
+    "varying float vAlpha;",
+    "void main(){",
+    "  vec2 q = gl_PointCoord*2.0-1.0;",
+    "  float r2 = dot(q,q);",
+    "  if(r2>1.0) discard;",
+    "  float a = exp(-r2*5.0)*vAlpha;",
+    "  gl_FragColor = vec4(vColor*0.7*a, a);",
+    "}"
+  ].join("\n");
+
+  var galaxyGroup = new THREE.Group();
+  var galaxyMat = null;
+  (function buildGalaxy() {
+    var pos = [], rad = [], size = [];
+    var R = 8.5;
+    for (var i = 0; i < GALAXY_COUNT; i++) {
+      var arm = i % 2;
+      var r = R * Math.sqrt(Math.random());
+      var ang = arm * Math.PI + r * 2.4;
+      ang += (Math.random() - 0.5) * 0.35 * (r / R + 0.2);
+      var x = Math.cos(ang) * r;
+      var z = Math.sin(ang) * r;
+      var y = (Math.random() - 0.5) * (0.55 * (1 - r / R) + 0.12);
+      pos.push(x, y, z);
+      rad.push(r / R);
+      size.push(0.5 + Math.random() * 1.1);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute("aRad", new THREE.BufferAttribute(new Float32Array(rad), 1));
+    geo.setAttribute("aSize", new THREE.BufferAttribute(new Float32Array(size), 1));
+    var mat = new THREE.ShaderMaterial({
+      vertexShader: GALAXY_VERT, fragmentShader: GALAXY_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 }, uPR: { value: dpr }, uDim: { value: 1 },
+        uCore: { value: new THREE.Vector3().fromArray(curTheme.white) },
+        uEdge: { value: new THREE.Vector3().fromArray(curTheme.cyan) }
+      }
+    });
+    galaxyMat = mat;
+    var galaxyPts = new THREE.Points(geo, mat);
+    galaxyGroup.add(galaxyPts);
+    galaxyGroup.position.set(0, 1.2, -5.5);
+    scene.add(galaxyGroup);
+  })();
 
   // ==========================================================================
   // 模块 2.6：飘雪 / 地面光晕 / 树顶星芒
@@ -3084,6 +3164,10 @@ html,body{
     ripples[1].material.uniforms.uColor.value.fromArray(curTheme.pink);
     auroraMat.uniforms.uC2.value.fromArray(curTheme.cyan);
     badgeRingMat.color.fromArray(curTheme.gold);
+    if (galaxyMat) {
+      galaxyMat.uniforms.uCore.value.fromArray(curTheme.white);
+      galaxyMat.uniforms.uEdge.value.fromArray(curTheme.cyan);
+    }
   }
 
   // ==========================================================================
@@ -3575,6 +3659,10 @@ html,body{
     }
     starPts.material.uniforms.uTime.value = t;
     starPts.rotation.y = t * 0.01; // 星空缓慢呼吸旋转
+    if (galaxyMat) {
+      galaxyMat.uniforms.uTime.value = t;
+      galaxyGroup.rotation.y = t * 0.02; // 银河盘缓慢自转
+    }
 
     // 主题颜色缓动同步 + 飘雪 / 光晕 / 星芒 / 地面光粒动画
     updateTheme(dt);
@@ -3612,6 +3700,12 @@ html,body{
     updateAuto(dt);
 
     controls.update();
+    // 自动穿越：沿当前视线方向缩放距离（不改动方位/俯仰），兼容手动拖拽
+    fly += (flyTarget - fly) * Math.min(1, dt * 1.2);
+    var gDir = camera.position.clone().sub(controls.target);
+    var gWant = BASE_DIST - fly * (BASE_DIST - 6.5);
+    gDir.setLength(gWant);
+    camera.position.copy(controls.target).add(gDir);
     composer.render();
   }
 
@@ -3830,18 +3924,22 @@ html,body{
     switch (autoPhase) {
       case 0: // 聚合为圣诞树
         targetSpread = 0;
+        flyTarget = 0;
         if (autoTimer >= AUTO_PHASE_TIME.tree) { autoPhase = 1; autoTimer = 0; }
         break;
-      case 1: // 散开成星云
+      case 1: // 散开成星云 → 镜头前推进星系
         targetSpread = 1;
+        flyTarget = 1;
         if (autoTimer >= AUTO_PHASE_TIME.spread) { autoPhase = 2; autoTimer = 0; }
         break;
-      case 2: // 照片 → 名字 → 烟花 联动
+      case 2: // 照片 → 名字 → 烟花 联动 → 镜头拉回
         targetSpread = 0;
+        flyTarget = 0;
         if (!fwBusy && !fwPts) triggerFirework();
         if (fwDone) { fwDone = false; autoPhase = 3; autoTimer = 0; }
         break;
       case 3: // 全屏爱心雨
+        flyTarget = 0;
         if (!heartBusy && !heartPts) triggerHeartRain();
         if (heartDone) { heartDone = false; autoPhase = 0; autoTimer = 0; }
         break;
