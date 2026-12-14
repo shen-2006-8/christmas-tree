@@ -11,14 +11,14 @@
 
 <!-- ============ 微信 / 分享 Meta ============ -->
 <meta name="description" content="送给王宇静的专属 3D 粒子圣诞树，自动播放烟花联动与爱心雨，扫码即可查看。" />
-<meta name="theme-color" content="#07030f" />
+<meta name="theme-color" content="#02040a" />
 <meta property="og:title" content="星河圣诞树 · 王宇静专属" />
 <meta property="og:description" content="一份会发光的圣诞礼物，扫码查看专属 3D 圣诞树。" />
 <meta property="og:type" content="website" />
 <!-- 分享缩略图：必须是公网绝对地址（微信不支持 Base64）。
      部署后请把下方链接替换为你仓库里的 preview.png：
      https://<你的用户名>.github.io/<仓库名>/preview.png -->
-<meta property="og:image" content="https://placehold.co/1080x1620/ff5ca8/ffffff.png?text=Merry+Christmas" />
+<meta property="og:image" content="https://placehold.co/1080x1620/8fc4ff/ffffff.png?text=Merry+Christmas" />
 
 <!-- ============ 苹果 / 全屏 Web App 元标签（轻量降级，不联网） ============ -->
 <meta name="mobile-web-app-capable" content="yes" />
@@ -27,7 +27,7 @@
 <meta name="apple-mobile-web-app-title" content="圣诞树" />
 
 <!-- ============ 内联 PWA Manifest（data URI，不发起网络请求，不会 404） ============ -->
-<link rel="manifest" href='data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22%E6%98%9F%E6%B2%B3%E5%9C%A3%E8%AF%9E%E6%A0%91%22%2C%22short_name%22%3A%22%E5%9C%A3%E8%AF%9E%E6%A0%91%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2307030f%22%2C%22theme_color%22%3A%22%23ff5ca8%22%2C%22icons%22%3A%5B%5D%7D' />
+<link rel="manifest" href='data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22%E6%98%9F%E6%B2%B3%E5%9C%A3%E8%AF%9E%E6%A0%91%22%2C%22short_name%22%3A%22%E5%9C%A3%E8%AF%9E%E6%A0%91%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2302040a%22%2C%22theme_color%22%3A%22%238fc4ff%22%2C%22icons%22%3A%5B%5D%7D' />
 
 <!-- ============ 第三方 CDN（Three.js r128 全局版，零构建） ============ -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -38,24 +38,23 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
 /* ==================================================================
    一、全局与主题
 ================================================================== */
 :root{
-  --bg:#07030f;
-  --pink:#ff5ca8;
-  --pink-soft:#ffd1e8;
-  --gold:#ffbd42;
-  --cyan:#57dbff;
-  --ink:#ffe9f1;
+  --bg:#02040a;
+  --pink:#ff5566;
+  --pink-soft:#ffe9d6;
+  --gold:#ffcf7e;
+  --cyan:#8fc4ff;
+  --ink:#f4f8ff;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{
   width:100%;height:100%;overflow:hidden;
-  background:radial-gradient(ellipse at 50% 30%, #1a0b22 0%, #07030f 60%, #030108 100%);
+  background:radial-gradient(ellipse at 50% 30%, #0a1420 0%, #02040a 60%, #010206 100%);
   font-family:"Courier New","Microsoft YaHei",monospace;color:#fff;
   -webkit-tap-highlight-color:transparent;
 }
@@ -72,7 +71,7 @@ html,body{
 #loader.hide{opacity:0;pointer-events:none;}
 #loader .snow{
   font-size:54px;animation:spin 1.6s linear infinite;
-  filter:drop-shadow(0 0 18px rgba(255,143,179,.6));
+  filter:drop-shadow(0 0 18px rgba(143,196,255,.6));
 }
 #loader p{margin-top:18px;color:var(--pink-soft);letter-spacing:3px;font-size:14px;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -82,8 +81,8 @@ html,body{
 ================================================================== */
 .editor{
   position:fixed;top:7%;left:4%;z-index:20;max-width:44%;
-  color:rgba(255,200,230,.6);font-size:12.5px;line-height:1.75;
-  pointer-events:none;text-shadow:0 0 8px rgba(255,120,200,.35);
+  color:rgba(220,234,250,.6);font-size:12.5px;line-height:1.75;
+  pointer-events:none;text-shadow:0 0 8px rgba(143,196,255,.30);
 }
 .editor .file-name{color:rgba(255,255,255,.3);font-size:11px;letter-spacing:1px;margin-bottom:8px;}
 .editor .line-num{color:rgba(255,255,255,.2);display:inline-block;width:18px;text-align:right;margin-right:10px;}
@@ -113,9 +112,9 @@ html,body{
 }
 .wish .msg{
   font-size:clamp(16px,3vw,22px);color:var(--ink);letter-spacing:2px;
-  text-shadow:0 0 16px rgba(255,143,179,.5);
+  text-shadow:0 0 16px rgba(255,207,126,.45);
 }
-.wish .to{margin-top:6px;font-size:clamp(12px,2.4vw,15px);color:#ffb6cf;opacity:.85;}
+.wish .to{margin-top:6px;font-size:clamp(12px,2.4vw,15px);color:#ffe9bd;opacity:.85;}
 
 /* ==================================================================
    五、底部工具栏
@@ -125,12 +124,12 @@ html,body{
   display:flex;gap:10px;flex-wrap:wrap;justify-content:center;
 }
 .tool-btn{
-  pointer-events:auto;cursor:pointer;border:1px solid rgba(255,143,179,.4);
-  background:rgba(30,10,30,.55);color:var(--pink-soft);
+  pointer-events:auto;cursor:pointer;border:1px solid rgba(143,196,255,.35);
+  background:rgba(8,18,32,.55);color:var(--pink-soft);
   padding:10px 16px;border-radius:999px;font-size:13px;letter-spacing:1px;
   backdrop-filter:blur(8px);transition:all .2s ease;
 }
-.tool-btn:hover{background:rgba(255,92,168,.25);box-shadow:0 0 18px rgba(255,92,168,.35);}
+.tool-btn:hover{background:rgba(143,196,255,.22);box-shadow:0 0 18px rgba(143,196,255,.30);}
 .tool-btn:disabled{opacity:.5;cursor:not-allowed;}
 
 /* 右上角悬浮：主题切换 / 静音 */
@@ -139,17 +138,17 @@ html,body{
 }
 .icon-btn{
   pointer-events:auto;cursor:pointer;width:42px;height:42px;border-radius:50%;
-  border:1px solid rgba(255,143,179,.4);background:rgba(30,10,30,.55);
+  border:1px solid rgba(143,196,255,.35);background:rgba(8,18,32,.55);
   color:var(--pink-soft);font-size:18px;display:flex;align-items:center;justify-content:center;
   backdrop-filter:blur(8px);transition:all .2s ease;
 }
-.icon-btn:hover{background:rgba(255,92,168,.25);box-shadow:0 0 16px rgba(255,92,168,.35);}
+.icon-btn:hover{background:rgba(143,196,255,.22);box-shadow:0 0 16px rgba(143,196,255,.30);}
 .icon-btn.muted{opacity:.55;}
 
 /* 顶部提示 toast */
 #toast{
   position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;
-  background:rgba(20,8,26,.85);border:1px solid rgba(255,143,179,.35);
+  background:rgba(6,14,26,.85);border:1px solid rgba(143,196,255,.30);
   color:var(--pink-soft);padding:10px 18px;border-radius:999px;font-size:13px;
   letter-spacing:1px;opacity:0;pointer-events:none;transition:opacity .3s ease;
   backdrop-filter:blur(8px);
@@ -162,7 +161,7 @@ html,body{
 .polaroid{
   position:fixed;left:50%;top:13%;z-index:25;transform:translateX(-50%) rotate(-4deg);
   background:#fff;padding:10px 10px 32px;border-radius:6px;
-  box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 30px rgba(255,143,179,.25);
+  box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 30px rgba(143,196,255,.22);
   display:none;max-width:230px;cursor:pointer;
 }
 .polaroid.show{display:block;animation:pop .5s cubic-bezier(.2,1.4,.4,1);}
@@ -224,7 +223,6 @@ html,body{
   <!-- 底部工具栏：上传照片 / 生成分享海报 -->
   <div class="toolbar">
     <button class="tool-btn" id="btnPhoto">📷 上传照片</button>
-    <button class="tool-btn" id="btnPoster">📸 生成分享海报</button>
   </div>
 
   <!-- 右上角：主题切换 / 静音 -->
@@ -267,28 +265,28 @@ html,body{
   var TREE_OFFSET = 2.7;                       // 左右双树相对中心的水平偏移
   var TAU = Math.PI * 2;
 
-  // 配色（0-1 RGB）：金 / 粉 / 青 / 暖白
-  var COL_GOLD = [1.00, 0.74, 0.26];
-  var COL_PINK = [1.00, 0.46, 0.78];
-  var COL_CYAN = [0.34, 0.86, 1.00];
-  var COL_ICE = [0.62, 0.88, 1.00];   // 左树冰蓝/银白
-  var COL_WHITE = [1.00, 0.94, 0.88];
-  var COL_RIBBON = [1.00, 0.35, 0.65];
-  var COL_HEART = [1.00, 0.25, 0.55];
+  // 配色（0-1 RGB）：金 / 柔红 / 冰蓝 / 银白 / 丝带 / 爱心（对齐参考版圣诞调色板）
+  var COL_GOLD = [1.00, 0.812, 0.494];
+  var COL_PINK = [1.00, 0.420, 0.500];
+  var COL_CYAN = [0.561, 0.769, 1.000];
+  var COL_ICE = [0.737, 0.847, 1.000];   // 左树冰蓝/银白
+  var COL_WHITE = [0.957, 0.973, 1.000];
+  var COL_RIBBON = [0.737, 0.847, 1.000];
+  var COL_HEART = [1.000, 0.333, 0.400];
 
   // ---- 双主题调色板：0 粉金（默认） / 1 冰蓝 ----
   // 着色器按 aType 取对应主题色，切换时由 JS 每帧 lerp 平滑过渡，不生硬跳变
   var THEMES = [
     {
-      label: "粉金",
+      label: "金冬",
       gold: COL_GOLD, pink: COL_PINK, cyan: COL_CYAN, white: COL_WHITE,
-      ribbon: COL_RIBBON, heart: COL_HEART, fog: 0x07030f, bg1: "#1a0b22", bg2: "#030108"
+      ribbon: COL_RIBBON, heart: COL_HEART, fog: 0x02040a, bg1: "#0a1420", bg2: "#02040a"
     },
     {
       label: "冰蓝",
-      gold: [0.72, 0.88, 1.00], pink: [0.55, 0.80, 1.00], cyan: [0.30, 0.90, 1.00],
-      white: [0.92, 0.97, 1.00], ribbon: [0.45, 0.75, 1.00], heart: [0.60, 0.85, 1.00],
-      fog: 0x031018, bg1: "#081826", bg2: "#020a12"
+      gold: [0.737, 0.847, 1.000], pink: [0.561, 0.769, 1.000], cyan: [0.561, 0.769, 1.000],
+      white: [0.957, 0.973, 1.000], ribbon: [0.737, 0.847, 1.000], heart: [0.600, 0.800, 1.000],
+      fog: 0x030a12, bg1: "#071626", bg2: "#020a12"
     }
   ];
   var themeIdx = 0;
@@ -316,7 +314,7 @@ html,body{
   renderer.toneMappingExposure = 0.95;
 
   var scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x07030f, 0.045);
+  scene.fog = new THREE.FogExp2(0x02040a, 0.045);
 
   var camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.position.set(0, 3.8, 15);
@@ -334,9 +332,9 @@ html,body{
   composer.addPass(new THREE.RenderPass(scene, camera));
   var bloom = new THREE.UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.7,    // strength 泛光强度
-    0.5,    // radius 扩散半径
-    0.38    // threshold 亮度提取阈值
+    0.6,    // strength 泛光强度
+    0.55,   // radius 扩散半径
+    0.62    // threshold 亮度提取阈值
   );
   composer.addPass(bloom);
 
@@ -380,26 +378,41 @@ html,body{
     var pos = [], spread = [], col = [], size = [], phase = [], type = [], sideArr = [];
     var LAYERS = 12;
     var isLeft = side < 0;
-    var i, t, layerIdx, layerT, baseR, layerRadius, edgeBias, r, a, dropY, c;
+    var i, h, isTip, tTier, tier, local, angle, k, shell, rf, flare, tierScale, ripple, layerRadius, droop, y, r, a, c;
+    var BRANCH = 9;
 
-    // 2.1 树体：分层裙边，粒子向边缘聚集 + 自然下垂
+    // 2.1 树体：12 层下垂枝裙，壳层为主 + 内芯稀疏，枝角聚成 9 分枝，尖端提亮提大
     var leafCount = Math.round(COUNT_TREE * 0.72);
     for (i = 0; i < leafCount; i++) {
-      t = Math.pow(Math.random(), 1.1);
-      var y = t * HEIGHT;
-      layerIdx = Math.floor(t * LAYERS);
-      layerT = (t * LAYERS) % 1.0;
-      baseR = BASE_R * (1 - layerIdx / LAYERS);
-      layerRadius = baseR * (1 - layerT * 0.65);
-      edgeBias = 0.5 + 0.5 * Math.pow(Math.random(), 0.2);
-      r = layerRadius * edgeBias;
-      a = Math.random() * TAU;
-      dropY = -layerT * 0.15;
-      pos.push(Math.cos(a) * r + side * TREE_OFFSET, y + dropY, Math.sin(a) * r);
+      h = 1 - Math.pow(1 - Math.random(), 0.48);
+      isTip = Math.random() < 0.14;
+      if (isTip) {
+        tTier = Math.floor(Math.random() * LAYERS);
+        h = (tTier + 0.02 + Math.random() * 0.06) / LAYERS;
+      }
+      tier = Math.min(LAYERS - 1, Math.floor(h * LAYERS));
+      local = h * LAYERS - tier;
+      angle = Math.random() * TAU;
+      if (isTip || Math.random() < 0.38) {
+        k = Math.floor(Math.random() * BRANCH);
+        angle = (k / BRANCH) * TAU + tier * 0.37 + (Math.random() - 0.5) * (isTip ? 0.52 : 0.36);
+      }
+      shell = isTip || Math.random() < 0.78;
+      rf = isTip ? 0.97 + 0.03 * Math.random() : shell ? 0.945 + 0.055 * Math.random() : Math.pow(Math.random(), 2.2) * 0.72;
+      flare = 0.64 + 0.36 * Math.pow(1 - local, 0.75);
+      tierScale = 1 + 0.055 * Math.sin(tier * 2.4 + 1.3) + 0.025 * Math.sin(tier * 5.1);
+      ripple = 1 + 0.055 * Math.sin(angle * BRANCH + tier * 3.33) + 0.018 * Math.sin(angle * 3 - 0.6);
+      layerRadius = BASE_R * (1 - h) * flare * tierScale * ripple;
+      r = layerRadius * rf;
+      a = angle;
+      droop = 0.085 * Math.pow(rf, 3) * (1 - local * 0.6);
+      y = h * HEIGHT - droop + (Math.random() - 0.5) * 0.036;
+      pos.push(Math.cos(a) * r + side * TREE_OFFSET, y, Math.sin(a) * r);
       spread.push.apply(spread, spreadPosition());
       c = isLeft ? pickLeftColor() : pickRightColor();
       col.push(c[0], c[1], c[2]);
-      size.push(1.0 + Math.random() * 0.8 + (edgeBias > 0.9 ? 0.3 : 0));
+      var tierBoost = 0.30 + 1.15 * Math.pow(1 - local, 1.8);
+      size.push((isTip ? 1.55 : shell ? 1.25 : 0.7) * tierBoost);
       phase.push(Math.random());
       type.push(0);
       sideArr.push(side);
@@ -1468,13 +1481,6 @@ html,body{
 
 
   // ==========================================================================
-  // 模块 6：分享链接（海报二维码复用，qrcode.js CDN 全局 QRCode）
-  // ==========================================================================
-  function buildShareUrl(to, msg) {
-    var base = location.origin + location.pathname;
-    return base + "?to=" + encodeURIComponent(to) + "&msg=" + encodeURIComponent(msg);
-  }
-
   // ==========================================================================
   // 模块 6.5：主题切换 / 静音开关 / Toast 提示
   // ==========================================================================
@@ -1509,121 +1515,6 @@ html,body{
     btnMute.classList.toggle("muted", m);
   });
 
-  // ==========================================================================
-  // 模块 6.6：一键生成分享海报（Canvas 合成 3D 画面 + 文案 + 二维码，自动下载）
-  // ==========================================================================
-  var btnPoster = document.getElementById("btnPoster");
-
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  // 用 QRCode 生成二维码 dataURL（临时离屏容器，用完移除）
-  function makePosterQrDataUrl(url) {
-    var holder = document.createElement("div");
-    holder.style.position = "fixed";
-    holder.style.left = "-9999px";
-    holder.style.top = "0";
-    document.body.appendChild(holder);
-    new QRCode(holder, {
-      text: url, width: 300, height: 300,
-      colorDark: "#ff5ca8", colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.M
-    });
-    var canvas = holder.querySelector("canvas");
-    var img = holder.querySelector("img");
-    var dataUrl = "";
-    if (canvas) dataUrl = canvas.toDataURL("image/png");
-    else if (img) dataUrl = img.src;
-    document.body.removeChild(holder);
-    return dataUrl;
-  }
-
-  function generatePoster() {
-    composer.render(); // 确保画布为最新一帧
-    var W = 1080, H = 1620;
-    var cv = document.createElement("canvas");
-    cv.width = W; cv.height = H;
-    var ctx = cv.getContext("2d");
-    var T = THEMES[themeIdx];
-
-    // 背景渐变
-    var bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, T.bg1);
-    bg.addColorStop(1, T.bg2);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // 贴 3D 画面（上部 1080 区域，等比缩放居中）
-    var src = renderer.domElement;
-    var sw = src.width, sh = src.height;
-    var areaH = 1080;
-    var scale = Math.min(W / sw, areaH / sh);
-    var dw = sw * scale, dh = sh * scale;
-    ctx.drawImage(src, (W - dw) / 2, (areaH - dh) / 2, dw, dh);
-
-    // 底部半透明卡片
-    var cardY = 1150;
-    ctx.fillStyle = "rgba(10,4,16,0.62)";
-    roundRect(ctx, 60, cardY, W - 120, H - cardY - 60, 28);
-    ctx.fill();
-
-    // 文案
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 64px 'KaiTi','Microsoft YaHei',serif";
-    ctx.fillText(TO + "专属", W / 2, cardY + 110);
-    ctx.fillStyle = "rgba(255,209,232,.92)";
-    ctx.font = "34px 'Microsoft YaHei',sans-serif";
-    ctx.fillText(MSG, W / 2, cardY + 175);
-
-    // 二维码（含 to / msg 参数）
-    var url = buildShareUrl(TO, MSG);
-    var qr = makePosterQrDataUrl(url);
-    var qs = 220;
-
-    function finish() {
-      cv.toBlob(function (blob) {
-        if (!blob) { toast("海报生成失败"); return; }
-        var a = document.createElement("a");
-        var dl = URL.createObjectURL(blob);
-        a.href = dl;
-        a.download = "圣诞海报_" + TO + ".png";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(dl); }, 1000);
-        toast("海报已生成，长按可保存");
-      }, "image/png");
-    }
-
-    if (qr) {
-      var qImg = new Image();
-      qImg.onload = function () {
-        ctx.fillStyle = "#ffffff";
-        roundRect(ctx, W / 2 - qs / 2 - 14, cardY + 216, qs + 28, qs + 28, 20);
-        ctx.fill();
-        ctx.drawImage(qImg, W / 2 - qs / 2, cardY + 230, qs, qs);
-        finish();
-      };
-      qImg.src = qr;
-    } else {
-      finish();
-    }
-  }
-
-  btnPoster.addEventListener("click", generatePoster);
-
-  // ==========================================================================
-  // 模块 7：MediaPipe Hands 手势识别（按需动态加载，防抖 + 状态目标）
-  // 握拳 → 聚合(targetSpread=0)；五指张开 → 散开(targetSpread=1)
-  // ==========================================================================
   // ==========================================================================
   // 模块 7：自动播放编排（无需手势，按时间轴循环：聚合 → 散开 → 烟花 → 爱心雨）
   // ==========================================================================
