@@ -2343,6 +2343,98 @@ html,body{
   .tool-btn{padding:6px 9px;font-size:11px;}
   .polaroid{width:84px;bottom:12px;left:10px;}
 }
+
+/* ==================================================================
+   布局重置（覆盖以上所有旧定位）：顶部单行标题 + 单行胶囊栏 + 抽屉
+   目标：舞台留给树，任何按钮/文字都不压主体
+================================================================== */
+.hd{
+  position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:31;
+  display:flex;align-items:center;gap:8px;white-space:nowrap;
+  max-width:92vw;pointer-events:none;
+  font-size:clamp(12px,3.4vw,15px);letter-spacing:.06em;
+  text-shadow:0 1px 10px rgba(0,0,0,.65);
+}
+.hd-name{color:#ffd9a8;font-weight:600;}
+.hd-sep{color:rgba(255,215,190,.45);}
+.hd-msg{color:#ffb3c7;font-weight:500;}
+.sig,.wish{ /* 文案已并入顶部标题，旧元素只作桌面装饰 */
+  display:none;
+}
+@media (min-width:768px){
+  .hd{display:none;}
+  .sig{display:block;}
+  .wish{display:block;bottom:15%;}
+}
+
+/* 底部单行工具栏：胶囊容器，永不换行 */
+.toolbar{
+  position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);z-index:32;
+  display:flex;flex-wrap:nowrap;align-items:center;gap:6px;
+  padding:6px;border-radius:999px;
+  background:rgba(10,12,26,.42);border:1px solid rgba(255,190,214,.18);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  max-width:96vw;box-sizing:border-box;
+}
+.tool-btn{
+  pointer-events:auto;cursor:pointer;white-space:nowrap;
+  border:1px solid rgba(255,182,206,.26);
+  background:rgba(255,190,214,.10);color:#ffe2ec;
+  padding:7px 10px;border-radius:999px;
+  font-size:11.5px;letter-spacing:0;line-height:1.15;
+  transition:background .2s ease,box-shadow .2s ease,transform .12s ease;
+}
+.tool-btn:active{transform:scale(.96);background:rgba(255,190,214,.24);}
+.tool-btn:hover{background:rgba(255,190,214,.20);box-shadow:0 0 14px rgba(255,150,185,.35);}
+@media (max-width:360px){
+  .tool-btn{padding:6px 7px;font-size:10.5px;}
+  .toolbar{gap:4px;padding:5px;}
+}
+
+/* 次要功能抽屉 */
+.more-btn{
+  position:fixed;right:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:32;
+  width:34px;height:34px;border-radius:50%;cursor:pointer;
+  border:1px solid rgba(255,190,214,.26);background:rgba(10,12,26,.5);
+  color:#ffd9a8;font-size:16px;line-height:1;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.more-panel{
+  position:fixed;right:12px;bottom:calc(116px + env(safe-area-inset-bottom,0px));z-index:32;
+  display:none;flex-direction:column;gap:6px;align-items:flex-end;
+}
+.more-panel.open{display:flex;}
+.more-item{
+  cursor:pointer;white-space:nowrap;padding:7px 12px;border-radius:999px;
+  border:1px solid rgba(255,190,214,.22);background:rgba(10,12,26,.62);
+  color:#ffe2ec;font-size:11.5px;backdrop-filter:blur(8px);
+}
+
+/* 移动端：代码面板降为极淡背景装饰，绝不遮挡主体 */
+.editor{
+  opacity:.14;font-size:9px;line-height:1.6;max-width:44vw;
+  top:64px;left:8px;
+}
+/* 年份角标挪到标题下方，避免与按钮/拍立得打架 */
+.year-badge{
+  top:30px;left:50%;transform:translateX(-50%);
+  bottom:auto;font-size:10px;opacity:.55;
+}
+@media (min-width:768px){
+  .year-badge{left:12px;bottom:10px;top:auto;transform:none;font-size:12px;opacity:.78;}
+}
+
+/* 拍立得：左下小卡，落在工具栏之上，不压按钮 */
+.polaroid{
+  width:84px;left:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));
+  padding:5px 5px 18px;
+}
+@media (min-width:768px){
+  .polaroid{width:132px;left:16px;bottom:104px;padding:8px 8px 26px;}
+}
+.top-right{top:8px;right:8px;gap:6px;}
+.icon-btn{width:32px;height:32px;font-size:14px;}
 </style>
 </head>
 <body>
@@ -2379,10 +2471,17 @@ html,body{
     <div id="typing"></div>
   </div>
 
-  <!-- 手写签名 -->
+  <!-- 顶部单行标题（移动端唯一文字，居中偏左，不压树） -->
+  <div class="hd" id="hd">
+    <span class="hd-name" id="hdName">王宇静专属</span>
+    <span class="hd-sep">·</span>
+    <span class="hd-msg" id="hdMsg">Merry Christmas</span>
+  </div>
+
+  <!-- 手写签名（桌面装饰，移动端隐藏） -->
   <div class="sig" id="sig">王宇静专属</div>
 
-  <!-- 祝福语 -->
+  <!-- 祝福语（桌面用，移动端隐藏，文案已并入顶部标题） -->
   <div class="wish">
     <div class="msg" id="msg">Merry Christmas</div>
     <div class="to" id="wishTo">—— 送给 王宇静</div>
@@ -2394,16 +2493,22 @@ html,body{
     <div class="cap" id="polaroidCap">王宇静</div>
   </div>
 
-  <!-- 底部工具栏：纯按键交互（无摄像头 / 无手势） -->
-  <div class="toolbar">
-    <button class="tool-btn" id="btnShape">🔀 换形态</button>
-    <button class="tool-btn" id="btnBurst">💥 星爆</button>
+  <!-- 底部工具栏：单行 5 个核心胶囊（不换行、不压树） -->
+  <div class="toolbar" id="toolbar">
+    <button class="tool-btn" id="btnShape">✨ 换形态</button>
     <button class="tool-btn" id="btnFire">🎆 烟花</button>
-    <button class="tool-btn" id="btnHeart">💗 爱心雨</button>
-    <button class="tool-btn" id="btnPhoto">📷 照片</button>
-    <button class="tool-btn" id="btnLetter">💌 来信</button>
-    <button class="tool-btn" id="btnAlbum">🎁 相册</button>
+    <button class="tool-btn" id="btnHeart">💗 爱心</button>
+    <button class="tool-btn" id="btnTheme2">🎨 主题</button>
     <button class="tool-btn" id="btnPoster">📸 海报</button>
+  </div>
+
+  <!-- 次要功能抽屉：照片 / 相册 / 来信 / 星爆 -->
+  <button class="more-btn" id="btnMore" aria-label="更多">⋯</button>
+  <div class="more-panel" id="morePanel">
+    <button class="more-item" id="btnPhoto">📷 上传照片</button>
+    <button class="more-item" id="btnAlbum">🎁 祝福相册</button>
+    <button class="more-item" id="btnLetter">💌 来信</button>
+    <button class="more-item" id="btnBurst">💥 星爆</button>
   </div>
 
   <!-- 分享海报弹窗 -->
@@ -2536,12 +2641,14 @@ html,body{
 
   // 配色（0-1 RGB）：金 / 柔红 / 冰蓝 / 银白 / 丝带 / 爱心（对齐参考版圣诞调色板）
   var COL_GOLD = [1.00, 0.812, 0.494];
-  var COL_PINK = [1.00, 0.420, 0.500];
-  var COL_CYAN = [0.561, 0.769, 1.000];
-  var COL_ICE = [0.737, 0.847, 1.000];   // 左树冰蓝/银白
-  var COL_WHITE = [0.957, 0.973, 1.000];
-  var COL_RIBBON = [0.737, 0.847, 1.000];
-  var COL_HEART = [1.000, 0.333, 0.400];
+  var COL_PINK = [1.00, 0.520, 0.640];
+  var COL_CYAN = [1.00, 0.780, 0.870];
+  var COL_ICE = [1.00, 0.860, 0.900];     // 粉白
+  var COL_WHITE = [1.00, 0.960, 0.980];
+  var COL_RIBBON = [1.00, 0.880, 0.720];
+  var COL_HEART = [1.000, 0.450, 0.600];
+  var COL_ROSE = [1.00, 0.620, 0.720];    // 玫瑰
+  var COL_PINKWHITE = [1.00, 0.800, 0.880]; // 粉白
 
   // ---- 四套配色：粉金 / 冰蓝 / 皇家鎏金 / 极夜幻紫 ----
   // 着色器按 aType 取对应主题色，切换时由 JS 每帧 lerp 平滑过渡，不生硬跳变
@@ -2690,26 +2797,26 @@ html,body{
   // 模块 2：粒子数据生成（分层裙边 / 中轴光柱 / 螺旋丝带 / 树顶爱心 / 星空）
   // type: 0 树体  1 光柱  2 丝带  3 爱心  4 星空
   // ==========================================================================
-  // 左树（冰蓝/银白）取色
+  // 左树（粉白/玫瑰金）取色
   function pickLeftColor() {
     var r = Math.random();
-    if (r < 0.45) return COL_CYAN;
-    if (r < 0.80) return COL_WHITE;
-    return COL_ICE;
+    if (r < 0.42) return COL_PINKWHITE;
+    if (r < 0.78) return COL_ROSE;
+    return COL_GOLD;
   }
-  // 右树（粉紫）取色
+  // 右树（暖金/玫瑰粉）取色
   function pickRightColor() {
     var r = Math.random();
-    if (r < 0.50) return COL_PINK;
-    if (r < 0.80) return COL_GOLD;
-    return COL_HEART;
+    if (r < 0.46) return COL_GOLD;
+    if (r < 0.82) return COL_PINK;
+    return COL_ROSE;
   }
   function pickColor() {
     var r = Math.random();
-    if (r < 0.25) return COL_GOLD;
-    if (r < 0.65) return COL_PINK;
-    if (r < 0.75) return COL_CYAN;
-    return COL_WHITE;
+    if (r < 0.35) return COL_GOLD;
+    if (r < 0.75) return COL_ROSE;
+    if (r < 0.88) return COL_PINKWHITE;
+    return COL_PINK;
   }
 
   // 散开形态：星云球壳随机位置
@@ -3201,7 +3308,7 @@ html,body{
   var GLOW_SCALE = IS_MOBILE ? 3.4 : 4.4;
   var glowBase = GLOW_GAIN;
   var groundGlowL = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: makeGlowTexture(), color: curTheme.cyan,
+    map: makeGlowTexture(), color: 0xc9a2ff,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: GLOW_GAIN
   }));
   groundGlowL.position.set(-TREE_OFFSET, 0.06, 0);
@@ -3216,6 +3323,33 @@ html,body{
   groundGlowR.scale.set(GLOW_SCALE, GLOW_SCALE, 1);
   scene.add(groundGlowR);
 
+  // 树底紫粉星云旋涡盘：扁平、缓慢自转，替代原先偏暗绿的横条极光观感
+  var NEB_TEX = (function () {
+    var c = document.createElement("canvas"); c.width = c.height = 512;
+    var g = c.getContext("2d");
+    var grd = g.createRadialGradient(256, 256, 10, 256, 256, 250);
+    grd.addColorStop(0, "rgba(255,190,230,.95)");
+    grd.addColorStop(0.28, "rgba(210,130,255,.55)");
+    grd.addColorStop(0.62, "rgba(120,90,255,.22)");
+    grd.addColorStop(1, "rgba(30,20,80,0)");
+    g.fillStyle = grd; g.beginPath(); g.arc(256, 256, 250, 0, Math.PI * 2); g.fill();
+    // 旋臂：几条弧形拉丝，强化"星云旋涡"而不是一块平光斑
+    for (var s = 0; s < 5; s++) {
+      g.save(); g.translate(256, 256); g.rotate(s * 1.256);
+      g.strokeStyle = "rgba(255,205,240,.20)"; g.lineWidth = 16; g.lineCap = "round";
+      g.beginPath(); g.arc(0, 0, 150 + s * 16, -0.9, 0.9); g.stroke(); g.restore();
+    }
+    var t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    return t;
+  })();
+  var nebulaDisc = new THREE.Mesh(
+    new THREE.PlaneGeometry(IS_MOBILE ? 13 : 16, IS_MOBILE ? 7 : 8.6),
+    new THREE.MeshBasicMaterial({ map: NEB_TEX, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  nebulaDisc.rotation.x = -Math.PI / 2;
+  nebulaDisc.position.set(0, 0.04, 0);
+  scene.add(nebulaDisc);
+
   // 左树顶月牙 / 右树顶星芒
   var moonL = new THREE.Sprite(new THREE.SpriteMaterial({
     map: makeMoonTexture(), color: curTheme.white,
@@ -3223,6 +3357,7 @@ html,body{
   }));
   moonL.position.set(-TREE_OFFSET, HEIGHT + 0.85, 0);
   moonL.scale.set(1.3, 1.3, 1);
+  moonL.visible = false; // 灰色月亮与粉金主视觉冲突，直接隐藏（节点保留，避免其它引用报错）
   scene.add(moonL);
 
   var topStarR = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -3369,9 +3504,9 @@ html,body{
       uOct: { value: AURORA_OCT },
       uGain: { value: AURORA_GAIN },
       uFace: { value: 1.0 },
-      uC1: { value: new THREE.Vector3(0.45, 0.95, 0.78) },
-      uC2: { value: new THREE.Vector3(0.56, 0.77, 1.0) },
-      uC3: { value: new THREE.Vector3(0.86, 0.62, 0.95) }
+      uC1: { value: new THREE.Vector3(0.98, 0.45, 0.66) },   // 玫瑰粉
+      uC2: { value: new THREE.Vector3(0.62, 0.44, 0.98) },   // 幻紫
+      uC3: { value: new THREE.Vector3(1.00, 0.78, 0.52) }    // 暖金
     }
   });
   // 移动端把天幕缩小并后移：窄视锥下 22×9 的平面会占满整屏，后退可避免"白墙贴脸"
@@ -3510,7 +3645,7 @@ html,body{
   badgeGroup.add(badgeRing, badgePhoto);
   scene.add(badgeGroup);
   // 移动端隐藏中央圆形徽章：它固定挂在树体正面 (0,2.7,1.3)，窄屏上就是「白光带中央那个多余小圆头像」
-  badgeGroup.visible = !IS_MOBILE;
+  badgeGroup.visible = false; // 圆片照片徽章与粉金主视觉冲突，全端隐藏
 
   var badgeTreeBase = new THREE.Vector3(0, 2.7, 1.3);
   var badgeScatterBase = new THREE.Vector3(0, 3.4, 2.2);
@@ -3925,7 +4060,7 @@ html,body{
       sparkPts = null; sparkGeo = null; sparkMat = null;
     }
     for (var di = 0; di < treePtsArr.length; di++) treePtsArr[di].material.uniforms.uDim.value = 1.0;
-    badgeGroup.visible = !IS_MOBILE;
+    badgeGroup.visible = false; // 圆片照片徽章与粉金主视觉冲突，全端隐藏
     badgeFocused = false;
     fwDone = true;
   }
@@ -4116,23 +4251,27 @@ html,body{
   }
 
   // 文字祝福：用离屏 canvas 采样文字像素，左右两树各吃文字的一半，拼成完整一行字
+  // 本轮：优先用收件人名字（笔画更少、更粗更清晰），并加描边加粗 + 星云光晕衬托
   function buildTextShape(count, side) {
-    var cw = 560, chh = 140;
+    var cw = 720, chh = 200;
     var cv = document.createElement("canvas");
     cv.width = cw; cv.height = chh;
     var cx = cv.getContext("2d");
-    var txt = (MSG && MSG.length <= 12) ? MSG : "圣诞快乐";
-    var fs = 84;
-    cx.fillStyle = "#fff";
+    var txt = (TO && TO.length <= 6) ? TO : ((MSG && MSG.length <= 12) ? MSG : "圣诞快乐");
+    var fs = 118;
+    var fontOf = function (s) { return "900 " + s + "px 'PingFang SC','Microsoft YaHei','Heiti SC',sans-serif"; };
+    cx.font = fontOf(fs);
+    var w = cx.measureText(txt).width;
+    if (w > cw - 40) { fs = Math.max(30, Math.floor(fs * (cw - 40) / w)); cx.font = fontOf(fs); }
     cx.textAlign = "center";
     cx.textBaseline = "middle";
-    cx.font = "700 " + fs + "px 'PingFang SC','Microsoft YaHei',sans-serif";
-    var w = cx.measureText(txt).width;
-    if (w > cw - 20) {
-      fs = Math.max(28, Math.floor(fs * (cw - 20) / w));
-      cx.font = "700 " + fs + "px 'PingFang SC','Microsoft YaHei',sans-serif";
-    }
-    cx.fillText(txt, cw / 2, chh / 2 + 4);
+    cx.fillStyle = "#fff";
+    cx.fillText(txt, cw / 2, chh / 2 + 5);
+    // 描边加粗：让移动端小屏上笔画不至于断成噪点
+    cx.lineWidth = Math.max(3, fs * 0.045);
+    cx.strokeStyle = "#fff";
+    cx.lineJoin = "round";
+    cx.strokeText(txt, cw / 2, chh / 2 + 5);
     var data = cx.getImageData(0, 0, cw, chh).data;
     var leftPts = [], rightPts = [];
     for (var y = 0; y < chh; y++) {
@@ -4142,18 +4281,23 @@ html,body{
         }
       }
     }
-    var src = side < 0 ? leftPts : rightPts;
-    var n = Math.max(1, src.length / 2);
-    var arr = new Float32Array(count * 3);
-    var spanX = 6.4;
-    var spanY = spanX * chh / cw;
-    for (var i = 0; i < count; i++) {
-      var k = (i * 7919) % n;          // 步长取素数，避免同一像素被反复堆叠
-      var px = src[k * 2], py = src[k * 2 + 1];
-      arr[i * 3] = (px / cw - 0.5) * spanX;
-      arr[i * 3 + 1] = (0.5 - py / chh) * spanY + 3.0;
-      arr[i * 3 + 2] = (Math.random() - 0.5) * 0.28;
+    function sample(src) {
+      var n = Math.max(1, src.length / 2);
+      var arr = new Float32Array(count * 3);
+      var spanX = 6.6;
+      var spanY = spanX * chh / cw;
+      for (var i = 0; i < count; i++) {
+        var k = (i * 7919) % n;          // 步长取素数，避免同一像素被反复堆叠
+        var px = src[k * 2], py = src[k * 2 + 1];
+        // 亚像素抖动：破掉采样网格的规律条纹，笔画边缘更细腻
+        arr[i * 3] = (px / cw - 0.5) * spanX + (Math.random() - 0.5) * 0.022;
+        arr[i * 3 + 1] = (0.5 - py / chh) * spanY + 3.0 + (Math.random() - 0.5) * 0.022;
+        arr[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
+      }
+      return arr;
     }
+    // 极端情况：某一侧文字为空（例如单字居中），退化为整行采样，避免一半粒子堆在原点
+    var arr = sample(side < 0 ? (leftPts.length ? leftPts : rightPts) : (rightPts.length ? rightPts : leftPts));
     return arr;
   }
 
@@ -4167,6 +4311,16 @@ html,body{
   }
   shapeData[0] = buildShapeSet(-1, treeDataL);
   shapeData[1] = buildShapeSet(1, treeDataR);
+
+  // 文字形态底衬：一团粉紫星云光晕，托住"名字"粒子字，避免字悬在空气里
+  var textHaloTarget = 0;
+  var textHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeGlowTexture(), color: 0xffa8cf,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0
+  }));
+  textHalo.position.set(0, 3.0, -0.4);
+  textHalo.scale.set(9.0, 3.6, 1);
+  scene.add(textHalo);
 
   function gotoShape(name) {
     if (!shapeData[0] || morphStage !== "idle" || curShape === name) return false;
@@ -4408,6 +4562,14 @@ html,body{
     topStarR.scale.set(starS, starS, 1);
     moonL.material.opacity = 0.8 + 0.2 * Math.sin(t * 1.8);
 
+    // 树底星云盘：缓慢自转 + 呼吸，作为粉金树的"底盘"
+    nebulaDisc.rotation.z += dt * 0.05;
+    nebulaDisc.material.opacity = 0.42 + 0.08 * Math.sin(t * 0.9);
+
+    // 文字形态底衬星云光晕：进入文字形态时淡入，回到树体时淡出
+    textHaloTarget = (curShape === "text" && morphStage === "idle") ? 0.42 : 0;
+    textHalo.material.opacity += (textHaloTarget - textHalo.material.opacity) * Math.min(1, dt * 2.6);
+
     // 极光天幕 / 地面倒影 / 涟漪光环动画
     auroraMat.uniforms.uTime.value = t;
     // 朝向淡出：天幕法线为 (0,0,1)，相机越接近侧切（|dir.z|→0）越淡，彻底消除「旋转/倾斜时白色斜楔切镜头」
@@ -4463,6 +4625,8 @@ html,body{
   document.getElementById("msg").textContent = MSG;
   document.getElementById("wishTo").textContent = "—— 送给 " + TO;
   document.getElementById("polaroidCap").textContent = TO;
+  document.getElementById("hdName").textContent = TO + "专属";
+  document.getElementById("hdMsg").textContent = MSG;
   document.title = "星河圣诞树 · " + TO;
 
   // ==========================================================================
@@ -4734,15 +4898,31 @@ html,body{
   var btnFire = document.getElementById("btnFire");
   var btnHeart = document.getElementById("btnHeart");
   var btnPoster = document.getElementById("btnPoster");
+  var btnTheme2 = document.getElementById("btnTheme2");
+  var btnMore = document.getElementById("btnMore");
+  var morePanel = document.getElementById("morePanel");
   var posterModal = document.getElementById("posterModal");
   var posterImg = document.getElementById("posterImg");
   var posterBusy = false;
 
   btnShape.addEventListener("click", function () { cycleShape(); });
-  btnBurst.addEventListener("click", function () { burstToggle(); });
+  btnBurst.addEventListener("click", function () { burstToggle(); closeMore(); });
   btnFire.addEventListener("click", function () { triggerFirework(); });
   btnHeart.addEventListener("click", function () { triggerHeartRain(); });
   btnPoster.addEventListener("click", function () { makePoster(); });
+  btnTheme2.addEventListener("click", function () {
+    var el = document.getElementById("btnTheme");
+    if (el) el.click();
+  });
+
+  // 次要功能抽屉：展开 / 收起 / 点外部关闭
+  function closeMore() { morePanel.classList.remove("open"); }
+  btnMore.addEventListener("click", function (e) {
+    e.stopPropagation();
+    morePanel.classList.toggle("open");
+  });
+  morePanel.addEventListener("click", function (e) { e.stopPropagation(); });
+  document.addEventListener("click", function () { closeMore(); });
 
   // ---- 空闲电影运镜：3 秒无操作缓慢环绕；手动拖动立即停，松手 3 秒后恢复 ----
   var lastActT = 0;
