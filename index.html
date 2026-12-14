@@ -839,6 +839,125 @@ html,body{
   var groundPts = new THREE.Points(groundGeo, groundMat);
   scene.add(groundPts);
 
+  // ==========================================================================
+  // 模块 2.6c：极光天幕 / 地面倒影 / 涟漪光环
+  // ==========================================================================
+  // —— 极光天幕：顶部缓慢流动的青绿/冰蓝光带（片元噪声波浪，加法混合，代价低）——
+  var AURORA_VERT = [
+    "varying vec2 vUv;",
+    "void main(){",
+    "  vUv = uv;",
+    "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);",
+    "}"
+  ].join("\n");
+  var AURORA_FRAG = [
+    "precision mediump float;",
+    "uniform float uTime;",
+    "uniform vec3 uC1; uniform vec3 uC2;",
+    "varying vec2 vUv;",
+    "void main(){",
+    "  float u = vUv.x;",
+    "  // 多条正弦叠加出极光褶皱，随时间缓慢漂移",
+    "  float w = sin(u*6.2831*2.0 + uTime*0.35)*0.12",
+    "          + sin(u*6.2831*5.0 - uTime*0.22)*0.06;",
+    "  float band = vUv.y + w;",
+    "  // 上下边缘柔和衰减",
+    "  float edge = smoothstep(0.0,0.35,vUv.y)*smoothstep(1.0,0.55,vUv.y);",
+    "  // 褶皱明暗呼吸",
+    "  float fold = 0.5 + 0.5*sin(u*6.2831*3.0 + uTime*0.3);",
+    "  vec3 col = mix(uC1,uC2,vUv.y);",
+    "  float a = edge * (0.22 + 0.45*fold) * 0.55;",
+    "  gl_FragColor = vec4(col*a, a);",
+    "}"
+  ].join("\n");
+
+  var auroraMat = new THREE.ShaderMaterial({
+    vertexShader: AURORA_VERT, fragmentShader: AURORA_FRAG,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uC1: { value: new THREE.Vector3(0.45, 0.95, 0.78) },
+      uC2: { value: new THREE.Vector3(0.56, 0.77, 1.0) }
+    }
+  });
+  var aurora = new THREE.Mesh(new THREE.PlaneGeometry(22, 7), auroraMat);
+  aurora.position.set(0, 5.4, -8);
+  scene.add(aurora);
+
+  // —— 地面倒影：镜面渐变平面（径向衰减的冷/粉反光），叠加镜像树虚影 ——
+  var MIRROR_VERT = [
+    "varying vec2 vUv;",
+    "void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }"
+  ].join("\n");
+  var MIRROR_FRAG = [
+    "precision mediump float;",
+    "uniform vec3 uCyan; uniform vec3 uPink;",
+    "varying vec2 vUv;",
+    "void main(){",
+    "  vec2 c = vUv-0.5; float d = length(c)*2.0;",
+    "  float fade = smoothstep(1.0,0.15,d);",
+    "  vec3 col = mix(uCyan,uPink,vUv.x);",
+    "  float a = fade*0.16;",
+    "  gl_FragColor = vec4(col*a, a);",
+    "}"
+  ].join("\n");
+  var mirrorMat = new THREE.ShaderMaterial({
+    vertexShader: MIRROR_VERT, fragmentShader: MIRROR_FRAG,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {
+      uCyan: { value: new THREE.Vector3().fromArray(curTheme.cyan) },
+      uPink: { value: new THREE.Vector3().fromArray(curTheme.pink) }
+    }
+  });
+  var mirrorPlane = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), mirrorMat);
+  mirrorPlane.rotation.x = -Math.PI / 2;
+  mirrorPlane.position.set(0, 0.015, 0.4);
+  scene.add(mirrorPlane);
+
+  // 镜像两棵树：共享几何、独立材质压暗透明度，挂到地面下方做倒影虚影
+  var mirrorTrees = [];
+  [treeLeft, treeRight].forEach(function (tree) {
+    var m = tree.clone();
+    m.material = tree.material.clone();
+    m.material.uniforms.uDim.value = 0.35;
+    m.scale.y = -1;
+    scene.add(m);
+    mirrorTrees.push(m);
+    treeMaterials.push(m.material);
+  });
+
+  // —— 涟漪光环：树基左右各一圈，周期错开扩散、渐隐 ——
+  var RIPPLE_VERT = [
+    "varying vec2 vUv;",
+    "void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }"
+  ].join("\n");
+  var RIPPLE_FRAG = [
+    "precision mediump float;",
+    "uniform float uAlpha; uniform vec3 uColor;",
+    "varying vec2 vUv;",
+    "void main(){",
+    "  vec2 c = vUv-0.5; float r = length(c)*2.0;",
+    "  float ring = smoothstep(0.10,0.0,abs(r-0.82));",
+    "  float a = ring*uAlpha;",
+    "  gl_FragColor = vec4(uColor*a, a);",
+    "}"
+  ].join("\n");
+  var ripples = [];
+  function addRipple(x, colorArr) {
+    var mat = new THREE.ShaderMaterial({
+      vertexShader: RIPPLE_VERT, fragmentShader: RIPPLE_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uAlpha: { value: 0 }, uColor: { value: new THREE.Vector3().fromArray(colorArr) } }
+    });
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.04, 0.25);
+    scene.add(mesh);
+    ripples.push(mesh);
+  }
+  addRipple(-TREE_OFFSET, curTheme.cyan);
+  addRipple(TREE_OFFSET, curTheme.pink);
+
   // ---- 主题缓动：每帧把当前颜色向目标主题插值，并同步到材质 / 光晕 / 雾色 ----
   var curFog = new THREE.Color(THEMES[0].fog);
   var targetFog = new THREE.Color(THEMES[0].fog);
@@ -868,6 +987,12 @@ html,body{
     groundGlowR.material.color.fromArray(curTheme.pink);
     moonL.material.color.fromArray(curTheme.white);
     topStarR.material.color.fromArray(curTheme.gold);
+    // 倒影镜面与涟漪跟随主题
+    mirrorMat.uniforms.uCyan.value.fromArray(curTheme.cyan);
+    mirrorMat.uniforms.uPink.value.fromArray(curTheme.pink);
+    ripples[0].material.uniforms.uColor.value.fromArray(curTheme.cyan);
+    ripples[1].material.uniforms.uColor.value.fromArray(curTheme.pink);
+    auroraMat.uniforms.uC2.value.fromArray(curTheme.cyan);
   }
 
   // ==========================================================================
@@ -1302,6 +1427,20 @@ html,body{
     var starS = 1.4 + 0.25 * Math.sin(t * 2.2);
     topStarR.scale.set(starS, starS, 1);
     moonL.material.opacity = 0.8 + 0.2 * Math.sin(t * 1.8);
+
+    // 极光天幕 / 地面倒影 / 涟漪光环动画
+    auroraMat.uniforms.uTime.value = t;
+    for (var mi = 0; mi < mirrorTrees.length; mi++) {
+      mirrorTrees[mi].material.uniforms.uSpread.value = currentSpread;
+      mirrorTrees[mi].material.uniforms.uTime.value = t;
+    }
+    var RIPPLE_PERIOD = 3.0;
+    for (var ri = 0; ri < ripples.length; ri++) {
+      var ph = (t / RIPPLE_PERIOD + ri * 0.5) % 1;
+      var rs = 0.6 + ph * 3.4;
+      ripples[ri].scale.set(rs, rs, 1);
+      ripples[ri].material.uniforms.uAlpha.value = 0.45 * (1 - ph);
+    }
 
     updateFirework(dt);
     updateHeartRain(dt);
