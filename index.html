@@ -1121,9 +1121,13 @@ html,body{
   var PHASE_TIME = { boom: 1.5, gather: 1.3, hold: 2.0, burst: 1.8 };
 
   var fwPts = null;
+  var sparkPts = null;
+  var sparkGeo = null;
+  var sparkMat = null;
   var fwBusy = false;
   var fwStage = 0;
   var fwPhaseTime = 0;
+  var SPARK_COUNT = highEnd ? 228 : 120;
 
   var FW_VERT = [
     "attribute vec3 aText;",
@@ -1172,6 +1176,41 @@ html,body{
     "  if(r2>1.0) discard;",
     "  float a = exp(-r2*6.0)*vAlpha;",
     "  gl_FragColor = vec4(vColor*0.62*a, a);",
+    "}"
+  ].join("\n");
+
+  // 外圈火星：球面上均匀分布的暖金火星，绽放时径向扩散、渐隐微坠
+  var SPARK_VERT = [
+    "attribute float aSeed;",
+    "uniform float uTime;",
+    "uniform float uStage;",
+    "uniform float uPR;",
+    "varying vec3 vColor;",
+    "varying float vAlpha;",
+    "void main(){",
+    "  vec3 dir = normalize(position);",
+    "  float life = 1.0 - smoothstep(0.0, 2.6, uTime);",
+    "  float spread = (1.0 - exp(-2.6*uTime)) * (0.55 + 0.5*aSeed);",
+    "  vec3 p = dir * spread;",
+    "  p.y -= 0.06*uTime*uTime;",
+    "  vec4 mv = modelViewMatrix*vec4(p,1.0);",
+    "  gl_Position = projectionMatrix*mv;",
+    "  gl_PointSize = clamp((1.4+1.2*aSeed)*uPR*(28.0/-mv.z),1.0,5.0);",
+    "  float stageOn = (uStage < 0.5 || uStage > 2.5) ? 1.0 : 0.0;",
+    "  vAlpha = life * stageOn;",
+    "  vColor = mix(vec3(1.0,0.72,0.35), vec3(1.0,0.94,0.78), aSeed);",
+    "}"
+  ].join("\n");
+  var SPARK_FRAG = [
+    "precision mediump float;",
+    "varying vec3 vColor;",
+    "varying float vAlpha;",
+    "void main(){",
+    "  vec2 q = gl_PointCoord*2.0-1.0;",
+    "  float r2 = dot(q,q);",
+    "  if(r2>1.0) discard;",
+    "  float a = exp(-r2*5.0)*vAlpha;",
+    "  gl_FragColor = vec4(vColor*0.8*a, a);",
     "}"
   ].join("\n");
 
@@ -1320,6 +1359,26 @@ html,body{
     fwPts = new THREE.Points(geo, mat);
     fwPts.visible = false;
     scene.add(fwPts);
+
+    // 外圈火星：球面上均匀分布，绽放时径向扩散渐隐
+    var spPos = new Float32Array(SPARK_COUNT * 3);
+    var spSeed = new Float32Array(SPARK_COUNT);
+    for (var si = 0; si < SPARK_COUNT; si++) {
+      var sd = randomUnit();
+      spPos[si * 3] = sd.x; spPos[si * 3 + 1] = sd.y; spPos[si * 3 + 2] = sd.z;
+      spSeed[si] = Math.random();
+    }
+    sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(spPos, 3));
+    sparkGeo.setAttribute("aSeed", new THREE.BufferAttribute(spSeed, 1));
+    sparkMat = new THREE.ShaderMaterial({
+      vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uStage: { value: 0 }, uPR: { value: dpr } }
+    });
+    sparkPts = new THREE.Points(sparkGeo, sparkMat);
+    sparkPts.visible = false;
+    scene.add(sparkPts);
   }
 
   function triggerFirework() {
@@ -1361,6 +1420,13 @@ html,body{
       scene.remove(fwPts);
       fwPts = null;
     }
+    if (sparkPts) {
+      sparkPts.visible = false;
+      sparkGeo.dispose();
+      sparkMat.dispose();
+      scene.remove(sparkPts);
+      sparkPts = null; sparkGeo = null; sparkMat = null;
+    }
     for (var di = 0; di < treePtsArr.length; di++) treePtsArr[di].material.uniforms.uDim.value = 1.0;
     badgeGroup.visible = true;
     badgeFocused = false;
@@ -1372,6 +1438,11 @@ html,body{
     fwPhaseTime += dt;
     fwPts.material.uniforms.uStage.value = fwStage;
     fwPts.material.uniforms.uTime.value = fwPhaseTime;
+    if (sparkPts) {
+      sparkPts.visible = true;
+      sparkMat.uniforms.uStage.value = fwStage;
+      sparkMat.uniforms.uTime.value = fwPhaseTime;
+    }
 
     if (fwStage === 0 && fwPhaseTime >= PHASE_TIME.boom) { fwStage = 1; fwPhaseTime = 0; sfxChime(); }
     else if (fwStage === 1 && fwPhaseTime >= PHASE_TIME.gather) { fwStage = 2; fwPhaseTime = 0; }
