@@ -958,6 +958,119 @@ html,body{
   addRipple(-TREE_OFFSET, curTheme.cyan);
   addRipple(TREE_OFFSET, curTheme.pink);
 
+  // ==========================================================================
+  // 模块 2.6d：圆形流金照片徽章（树态挂载 / 散开态环绕成星河）
+  // ==========================================================================
+  // 流金圆环纹理（Canvas：金色外环 + 内外高光描边 + 外圈柔光晕）
+  function makeBadgeRingTexture() {
+    var size = 256, cx = size / 2, cy = size / 2;
+    var c = document.createElement("canvas");
+    c.width = c.height = size;
+    var x = c.getContext("2d");
+    var halo = x.createRadialGradient(cx, cy, 100, cx, cy, 126);
+    halo.addColorStop(0, "rgba(255,214,150,0.16)");
+    halo.addColorStop(1, "rgba(255,190,80,0)");
+    x.fillStyle = halo;
+    x.beginPath(); x.arc(cx, cy, 126, 0, TAU); x.fill();
+    x.save();
+    x.beginPath(); x.arc(cx, cy, 112, 0, TAU); x.arc(cx, cy, 84, 0, TAU);
+    x.clip("evenodd");
+    var g = x.createLinearGradient(cx - 112, cy - 112, cx + 112, cy + 112);
+    g.addColorStop(0, "#f8dfaf");
+    g.addColorStop(0.5, "#d9a85b");
+    g.addColorStop(1, "#ebc587");
+    x.fillStyle = g; x.fillRect(0, 0, size, size);
+    x.restore();
+    x.strokeStyle = "rgba(255,236,190,.7)"; x.lineWidth = 2;
+    x.beginPath(); x.arc(cx, cy, 110, 0, TAU); x.stroke();
+    x.strokeStyle = "rgba(255,229,179,.5)"; x.lineWidth = 1.5;
+    x.beginPath(); x.arc(cx, cy, 86, 0, TAU); x.stroke();
+    var tex = new THREE.CanvasTexture(c);
+    tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+    return tex;
+  }
+
+  // 照片居中裁成正方形，作为徽章贴图（兼容竖/横版照片）
+  function buildBadgePhotoTexture(img) {
+    var side = Math.min(img.naturalWidth, img.naturalHeight);
+    if (!side) return null;
+    var out = Math.min(512, Math.max(256, side));
+    var c = document.createElement("canvas");
+    c.width = c.height = out;
+    var x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+    var tex = new THREE.CanvasTexture(c);
+    tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+    return tex;
+  }
+
+  var badgeGroup = new THREE.Group();
+  var badgeRingMat = new THREE.MeshBasicMaterial({
+    map: makeBadgeRingTexture(), transparent: true, toneMapped: false,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  var badgeRing = new THREE.Mesh(new THREE.CircleGeometry(0.62, 48), badgeRingMat);
+  badgeRing.position.z = -0.02;
+  var badgePhotoTex = null;
+  var badgePhotoMat = new THREE.MeshBasicMaterial({
+    transparent: true, toneMapped: false, depthWrite: false
+  });
+  var badgePhoto = new THREE.Mesh(new THREE.CircleGeometry(0.5, 48), badgePhotoMat);
+  badgePhoto.position.z = 0.02;
+  badgeGroup.add(badgeRing, badgePhoto);
+  scene.add(badgeGroup);
+
+  var badgeTreeBase = new THREE.Vector3(0, 2.7, 1.3);
+  var badgeScatterBase = new THREE.Vector3(0, 3.4, 2.2);
+  var badgeFocused = false;
+  var badgeRay = new THREE.Raycaster();
+  var badgeNDC = new THREE.Vector2();
+  var badgeCamDir = new THREE.Vector3();
+
+  function refreshBadgePhoto() {
+    if (!polaroidImg.naturalWidth) { polaroidImg.onload = refreshBadgePhoto; return; }
+    var tex = buildBadgePhotoTexture(polaroidImg);
+    if (!tex) return;
+    if (badgePhotoTex) badgePhotoTex.dispose();
+    badgePhotoTex = tex;
+    badgePhotoMat.map = badgePhotoTex;
+    badgePhotoMat.needsUpdate = true;
+  }
+  refreshBadgePhoto();
+
+  function updateBadge(dt, elapsed, camera) {
+    var t = currentSpread; // 0 树态 / 1 散开态
+    var targetPos = badgeTreeBase.clone().lerp(badgeScatterBase, t);
+    targetPos.y += Math.sin(elapsed * 0.8) * 0.08;
+    var targetScale = 0.58 + t * 0.38;
+
+    if (badgeFocused) {
+      camera.getWorldDirection(badgeCamDir);
+      targetPos = camera.position.clone().addScaledVector(badgeCamDir, 3.4);
+      targetScale = 1.25;
+    }
+
+    var k = 1 - Math.exp(-dt * 5);
+    badgeGroup.position.lerp(targetPos, k);
+    var s = badgeGroup.scale.x + (targetScale - badgeGroup.scale.x) * k;
+    badgeGroup.scale.setScalar(s);
+    badgeGroup.lookAt(camera.position);
+    badgeGroup.rotation.z = 0.02 * Math.sin(elapsed * 0.5);
+  }
+
+  // 点按徽章聚焦放大 ↔ 还原（pointer 位移 <8px 判定为点击，规避拖拽旋转）
+  var badgeDown = { x: 0, y: 0 };
+  canvas.addEventListener("pointerdown", function (e) {
+    badgeDown.x = e.clientX; badgeDown.y = e.clientY;
+  });
+  canvas.addEventListener("pointerup", function (e) {
+    if (!badgeGroup.visible) return;
+    if (Math.hypot(e.clientX - badgeDown.x, e.clientY - badgeDown.y) > 8) return;
+    badgeNDC.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    badgeRay.setFromCamera(badgeNDC, camera);
+    if (badgeRay.intersectObject(badgePhoto, false).length) badgeFocused = !badgeFocused;
+  });
+
   // ---- 主题缓动：每帧把当前颜色向目标主题插值，并同步到材质 / 光晕 / 雾色 ----
   var curFog = new THREE.Color(THEMES[0].fog);
   var targetFog = new THREE.Color(THEMES[0].fog);
@@ -993,6 +1106,7 @@ html,body{
     ripples[0].material.uniforms.uColor.value.fromArray(curTheme.cyan);
     ripples[1].material.uniforms.uColor.value.fromArray(curTheme.pink);
     auroraMat.uniforms.uC2.value.fromArray(curTheme.cyan);
+    badgeRingMat.color.fromArray(curTheme.gold);
   }
 
   // ==========================================================================
@@ -1229,7 +1343,7 @@ html,body{
     photoPts = null;
     namePts = null;
 
-    polaroid.classList.remove("show");
+    badgeGroup.visible = false;
     fwBusy = true;
     fwStage = 0;
     fwPhaseTime = 0;
@@ -1248,7 +1362,8 @@ html,body{
       fwPts = null;
     }
     for (var di = 0; di < treePtsArr.length; di++) treePtsArr[di].material.uniforms.uDim.value = 1.0;
-    polaroid.classList.add("show");
+    badgeGroup.visible = true;
+    badgeFocused = false;
     fwDone = true;
   }
 
@@ -1442,6 +1557,8 @@ html,body{
       ripples[ri].material.uniforms.uAlpha.value = 0.45 * (1 - ph);
     }
 
+    updateBadge(dt, t, camera);
+
     updateFirework(dt);
     updateHeartRain(dt);
     updateAuto(dt);
@@ -1476,7 +1593,7 @@ html,body{
     var reader = new FileReader();
     reader.onload = function (ev) {
       polaroidImg.src = ev.target.result;
-      polaroid.classList.add("show");
+      refreshBadgePhoto();
     };
     reader.readAsDataURL(file);
   });
