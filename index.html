@@ -2103,31 +2103,14 @@ html,body{
 }
 .tool-btn:hover{background:rgba(143,196,255,.22);box-shadow:0 0 18px rgba(143,196,255,.30);}
 .tool-btn:disabled{opacity:.5;cursor:not-allowed;}
+/* 分享海报弹窗 */
+.poster-card{position:relative;z-index:2;background:#0a0d16;border:1px solid rgba(143,196,255,.28);
+  border-radius:16px;padding:12px 12px 10px;max-width:min(86vw,360px);max-height:84vh;display:flex;
+  flex-direction:column;align-items:center;box-shadow:0 24px 60px rgba(0,0,0,.6);}
+.poster-card img{width:100%;max-height:68vh;object-fit:contain;border-radius:10px;display:block;}
+.poster-tip{margin-top:8px;font-size:11.5px;color:#9fb3d0;letter-spacing:.5px;}
 
 /* 手势摄像头画中画 + 骨架/状态 */
-.gesture-box{
-  position:fixed;right:16px;bottom:96px;z-index:30;display:none;
-  flex-direction:column;align-items:center;gap:8px;
-}
-.gesture-box.show{display:flex;}
-.gp-wrap{position:relative;width:150px;height:110px;border-radius:12px;overflow:hidden;
-  border:1px solid rgba(143,196,255,.4);background:#000;}
-#input_video,#gpCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
-#gpCanvas{pointer-events:none;}
-#gestureLabel{font-size:12px;color:var(--pink-soft);letter-spacing:1px;text-align:center;max-width:170px;}
-#gestureLabel.st-idle{color:#9a8aa0;}
-#gestureLabel.st-looking{color:#bcd6ff;}
-#gestureLabel.st-handed{color:#8ff0c0;}
-#gestureLabel.st-grab{color:#ffd26a;font-weight:700;}
-#gestureLabel.st-err{color:#ff9aa8;}
-/* 手势诊断行：摄像头/模型/推理帧/检测到手/捏合比，失败时直接把错误名摊开 */
-#gDiag{
-  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;line-height:1.6;
-  color:#9fb6d6;text-align:center;max-width:176px;word-break:break-all;
-}
-#gDiag .ok{color:#8ff0c0;}
-#gDiag .bad{color:#ff9aa8;}
-#gHint{font-size:9.5px;line-height:1.5;color:#8a9bb5;max-width:178px;text-align:center;}
 
 /* 右上角悬浮：主题切换 / 静音 */
 .top-right{
@@ -2339,11 +2322,6 @@ html,body{
   .polaroid.enlarged{width:62vw;max-width:220px;left:19vw;top:16%;bottom:auto;margin-left:0;}
 
   /* 手势画中画移到右下、抬到工具栏上方 */
-  .gesture-box{right:10px;bottom:112px;}
-  .gp-wrap{width:126px;height:94px;}
-  #gestureLabel{font-size:10.5px;max-width:150px;}
-  #gDiag{font-size:8.5px;max-width:152px;}
-  #gHint{font-size:8.5px;max-width:152px;}
 
   .letter-card{padding:22px 18px;}
   .album-nav.prev{left:2px;}
@@ -2408,25 +2386,28 @@ html,body{
     <div class="cap" id="polaroidCap">王宇静</div>
   </div>
 
-  <!-- 底部工具栏：上传照片 / 生成分享海报 -->
+  <!-- 底部工具栏：纯按键交互（无摄像头 / 无手势） -->
   <div class="toolbar">
-    <button class="tool-btn" id="btnPhoto">📷 上传照片</button>
-    <button class="tool-btn" id="btnGesture">✋ 开启手势</button>
-    <button class="tool-btn" id="btnSpread">🔀 散开</button>
+    <button class="tool-btn" id="btnShape">🔀 换形态</button>
+    <button class="tool-btn" id="btnBurst">💥 星爆</button>
+    <button class="tool-btn" id="btnFire">🎆 烟花</button>
+    <button class="tool-btn" id="btnHeart">💗 爱心雨</button>
+    <button class="tool-btn" id="btnPhoto">📷 照片</button>
     <button class="tool-btn" id="btnLetter">💌 来信</button>
     <button class="tool-btn" id="btnAlbum">🎁 相册</button>
+    <button class="tool-btn" id="btnPoster">📸 海报</button>
   </div>
 
-  <!-- 手势摄像头画中画：video 预览 + 骨架连线 + 状态文字 -->
-  <div class="gesture-box" id="gestureBox">
-    <div class="gp-wrap">
-      <video id="input_video" autoplay playsinline muted></video>
-      <canvas id="gpCanvas" width="150" height="110"></canvas>
+  <!-- 分享海报弹窗 -->
+  <div id="posterModal" class="modal hidden">
+    <div class="modal-mask" data-close="poster"></div>
+    <div class="poster-card">
+      <button class="modal-close" data-close="poster">✕</button>
+      <img id="posterImg" alt="分享海报">
+      <div class="poster-tip">长按图片保存 · 或直接转发给朋友</div>
     </div>
-    <div id="gestureLabel" class="st-idle">等待开启手势</div>
-    <div id="gDiag">摄像头: - | 模型: - | 推理帧: 0 | 检测到手: 0 | 捏合比: -</div>
-    <div id="gHint">手掌完整放在小窗中央 · 光线充足 · 距镜头 30~50cm</div>
   </div>
+
 
   <!-- 右上角：主题切换 / 静音 -->
   <div class="top-right">
@@ -2526,10 +2507,10 @@ html,body{
   var AURORA_OCT = highEnd ? 4 : (IS_MOBILE ? 2 : 3);             // 极光 fbm 噪声阶数
 
   // ---- 亮度安全系数（移动端压暗防过曝，但回调到"看得清树"的量级）----
-  var BRIGHT = IS_MOBILE ? 0.68 : 0.80;       // 粒子亮度乘子（片元内仍保留 min(col,0.85) 上限）
-  var AURORA_GAIN = IS_MOBILE ? 0.40 : 0.55;  // 极光天幕亮度（较初版 -0.6，仍有 uFace 朝向淡出 + 0.60 上限）
-  var GLOW_GAIN = IS_MOBILE ? 0.26 : 0.42;    // 地面光晕/反光亮度乘子
-  var USE_MIRROR = !IS_MOBILE;                // 移动端关闭地面镜像树（倒置暗环 + 大面积白光来源）
+  var BRIGHT = IS_MOBILE ? 0.90 : 0.92;       // 树体/丝带亮度：回调到能看清分层松枝，片元内 min(col,0.85) 上限仍在
+  var AURORA_GAIN = IS_MOBILE ? 0.42 : 0.55;  // 极光天幕亮度（uFace 朝向淡出 + 0.60 上限保留）
+  var GLOW_GAIN = IS_MOBILE ? 0.28 : 0.42;    // 地面光晕/反光亮度乘子
+  var USE_MIRROR = false;                     // 地面镜像树已彻底关闭（倒置暗环 + 叠亮来源）
   // 自动编排（聚合→散开→烟花→爱心雨）：默认关闭，只有显式 ?auto=1 且在桌面端才跑
   var ENABLE_AUTO = params.get("auto") === "1" && !IS_MOBILE;
 
@@ -2548,19 +2529,35 @@ html,body{
   var COL_RIBBON = [0.737, 0.847, 1.000];
   var COL_HEART = [1.000, 0.333, 0.400];
 
-  // ---- 双主题调色板：0 粉金（默认） / 1 冰蓝 ----
+  // ---- 四套配色：粉金 / 冰蓝 / 皇家鎏金 / 极夜幻紫 ----
   // 着色器按 aType 取对应主题色，切换时由 JS 每帧 lerp 平滑过渡，不生硬跳变
   var THEMES = [
     {
-      label: "金冬",
+      label: "粉金",
+      emoji: "🎨",
       gold: COL_GOLD, pink: COL_PINK, cyan: COL_CYAN, white: COL_WHITE,
       ribbon: COL_RIBBON, heart: COL_HEART, fog: 0x02040a, bg1: "#0a1420", bg2: "#02040a"
     },
     {
       label: "冰蓝",
+      emoji: "❄️",
       gold: [0.737, 0.847, 1.000], pink: [0.561, 0.769, 1.000], cyan: [0.561, 0.769, 1.000],
       white: [0.957, 0.973, 1.000], ribbon: [0.737, 0.847, 1.000], heart: [0.600, 0.800, 1.000],
       fog: 0x030a12, bg1: "#071626", bg2: "#020a12"
+    },
+    {
+      label: "皇家鎏金",
+      emoji: "👑",
+      gold: [1.000, 0.840, 0.470], pink: [1.000, 0.700, 0.280], cyan: [1.000, 0.900, 0.620],
+      white: [1.000, 0.972, 0.890], ribbon: [1.000, 0.820, 0.420], heart: [1.000, 0.560, 0.240],
+      fog: 0x0a0702, bg1: "#1a1206", bg2: "#080502"
+    },
+    {
+      label: "极夜幻紫",
+      emoji: "🌌",
+      gold: [0.880, 0.720, 1.000], pink: [0.760, 0.440, 1.000], cyan: [0.560, 0.460, 1.000],
+      white: [0.940, 0.910, 1.000], ribbon: [0.800, 0.580, 1.000], heart: [0.960, 0.400, 0.960],
+      fog: 0x07020e, bg1: "#120726", bg2: "#05020e"
     }
   ];
   var themeIdx = 0;
@@ -2590,7 +2587,7 @@ html,body{
   renderer.setSize(window.innerWidth, window.innerHeight);
   // ACES 色调映射；移动端降低曝光，避免天幕/地面光晕先被推到 1.0 以上
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = IS_MOBILE ? 0.84 : 0.95;
+  renderer.toneMappingExposure = IS_MOBILE ? 0.90 : 0.95;
 
   var scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x02040a, 0.045);
@@ -3382,21 +3379,9 @@ html,body{
   mirrorPlane.position.set(0, 0.015, 0.4);
   scene.add(mirrorPlane);
 
-  // 镜像两棵树：共享几何、独立材质压暗透明度，挂到地面下方做倒影虚影
-  // 根因修复：镜像体 scale.y=-1 后，树体被地面平面裁切，桶形枝层在地面下方连成一圈，屏幕上就是「底部倒置暗环」；
-  // 移动端直接不生成镜像体，桌面端保留但透明度已由 uDim=0.35 压到 0.28。
+  // 地面镜像树已彻底移除：scale.y=-1 的倒影会被地面平面裁切，在屏幕底部形成「倒置暗环」，
+  // 同时多一份全量粒子持续叠亮，是树基发白的主要来源。这里只保留空数组，兼容动画循环的遍历。
   var mirrorTrees = [];
-  if (USE_MIRROR) {
-    [treeLeft, treeRight].forEach(function (tree) {
-      var m = tree.clone();
-      m.material = tree.material.clone();
-      m.material.uniforms.uDim.value = 0.28;
-      m.scale.y = -1;
-      scene.add(m);
-      mirrorTrees.push(m);
-      treeMaterials.push(m.material);
-    });
-  }
 
   // —— 涟漪光环：树基左右各一圈，周期错开扩散、渐隐 ——
   var RIPPLE_VERT = [
@@ -4061,6 +4046,141 @@ html,body{
 
 
   // ==========================================================================
+  // ==========================================================================
+  // 模块 2.9：形态库（圣诞树 / 爱心 / 文字祝福 / 星河）与「零跳变」切换状态机
+  // 原理：position 属性 = 当前可见形态；aSpread = 星云形态。
+  // 换形态时先让 uSpread 0→1 散成星云；到达 1 的那一帧把 position 落成星云、
+  // 把目标形态写进 aSpread，再把 uSpread 从 0 收到 1。因为每次换目标都发生在
+  // 「粒子正停在星云位置」的瞬间，画面连续，不存在硬切跳变。
+  // ==========================================================================
+  var SHAPE_ORDER = ["tree", "heart", "text"];
+  var SHAPE_LABEL = { tree: "圣诞树", heart: "爱心", text: "文字祝福", cloud: "星河漫游" };
+  var shapeData = [null, null];
+  var curShape = "tree";
+  var morphStage = "idle";       // idle | toCloud | toShape
+  var pendingShape = null;
+
+  function setShapeAttr(pt, name, src) {
+    var at = pt.geometry.getAttribute(name);
+    at.array.set(src);
+    at.needsUpdate = true;
+  }
+
+  // 爱心：左树取 t∈[-π,0] 的左半颗心，右树取右半颗，两棵合起来是一颗完整的心
+  function buildHeartShape(count, side) {
+    var arr = new Float32Array(count * 3);
+    for (var i = 0; i < count; i++) {
+      var u = (i + 0.5) / count;
+      var t = side < 0 ? (-Math.PI + u * Math.PI) : (u * Math.PI);
+      var hx = 16 * Math.pow(Math.sin(t), 3);
+      var hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      var f = 0.76 + 0.24 * Math.sqrt(Math.random());   // 带一点厚度，像实心爱心而不是细描边
+      arr[i * 3] = hx * 0.245 * f;
+      arr[i * 3 + 1] = hy * 0.245 * f + 2.95;
+      arr[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
+    }
+    return arr;
+  }
+
+  // 文字祝福：用离屏 canvas 采样文字像素，左右两树各吃文字的一半，拼成完整一行字
+  function buildTextShape(count, side) {
+    var cw = 560, chh = 140;
+    var cv = document.createElement("canvas");
+    cv.width = cw; cv.height = chh;
+    var cx = cv.getContext("2d");
+    var txt = (MSG && MSG.length <= 12) ? MSG : "圣诞快乐";
+    var fs = 84;
+    cx.fillStyle = "#fff";
+    cx.textAlign = "center";
+    cx.textBaseline = "middle";
+    cx.font = "700 " + fs + "px 'PingFang SC','Microsoft YaHei',sans-serif";
+    var w = cx.measureText(txt).width;
+    if (w > cw - 20) {
+      fs = Math.max(28, Math.floor(fs * (cw - 20) / w));
+      cx.font = "700 " + fs + "px 'PingFang SC','Microsoft YaHei',sans-serif";
+    }
+    cx.fillText(txt, cw / 2, chh / 2 + 4);
+    var data = cx.getImageData(0, 0, cw, chh).data;
+    var leftPts = [], rightPts = [];
+    for (var y = 0; y < chh; y++) {
+      for (var x = 0; x < cw; x++) {
+        if (data[(y * cw + x) * 4 + 3] > 128) {
+          if (x < cw / 2) leftPts.push(x, y); else rightPts.push(x, y);
+        }
+      }
+    }
+    var src = side < 0 ? leftPts : rightPts;
+    var n = Math.max(1, src.length / 2);
+    var arr = new Float32Array(count * 3);
+    var spanX = 6.4;
+    var spanY = spanX * chh / cw;
+    for (var i = 0; i < count; i++) {
+      var k = (i * 7919) % n;          // 步长取素数，避免同一像素被反复堆叠
+      var px = src[k * 2], py = src[k * 2 + 1];
+      arr[i * 3] = (px / cw - 0.5) * spanX;
+      arr[i * 3 + 1] = (0.5 - py / chh) * spanY + 3.0;
+      arr[i * 3 + 2] = (Math.random() - 0.5) * 0.28;
+    }
+    return arr;
+  }
+
+  function buildShapeSet(side, treeData) {
+    return {
+      tree: new Float32Array(treeData.pos),
+      cloud: new Float32Array(treeData.spread),
+      heart: buildHeartShape(treeData.count, side),
+      text: buildTextShape(treeData.count, side)
+    };
+  }
+  shapeData[0] = buildShapeSet(-1, treeDataL);
+  shapeData[1] = buildShapeSet(1, treeDataR);
+
+  function gotoShape(name) {
+    if (!shapeData[0] || morphStage !== "idle" || curShape === name) return false;
+    pendingShape = name;
+    if (curShape === "cloud") {
+      // 已经在星云里：直接把目标写进 aSpread，从 0 收到了目标（position 当前就是星云）
+      for (var i = 0; i < treePtsArr.length; i++) setShapeAttr(treePtsArr[i], "aSpread", shapeData[i][name]);
+      currentSpread = 0;
+      targetSpread = 1;
+      morphStage = "toShape";
+    } else {
+      targetSpread = 1;
+      morphStage = "toCloud";
+    }
+    if (typeof toast === "function") toast("形态 · " + (SHAPE_LABEL[name] || name));
+    return true;
+  }
+
+  function cycleShape() {
+    var i = SHAPE_ORDER.indexOf(curShape);
+    if (i < 0) i = 0;
+    gotoShape(SHAPE_ORDER[(i + 1) % SHAPE_ORDER.length]);
+  }
+
+  function burstToggle() {
+    gotoShape(curShape === "cloud" ? "tree" : "cloud");
+  }
+
+  // 每帧检查：只有「完全散开」的那一帧才交换目标坐标，保证视觉连续
+  function updateMorph() {
+    if (morphStage === "toCloud" && currentSpread > 0.985) {
+      for (var i = 0; i < treePtsArr.length; i++) setShapeAttr(treePtsArr[i], "position", shapeData[i].cloud);
+      for (var j = 0; j < treePtsArr.length; j++) setShapeAttr(treePtsArr[j], "aSpread", shapeData[j][pendingShape]);
+      currentSpread = 0;
+      targetSpread = 1;
+      morphStage = "toShape";
+    } else if (morphStage === "toShape" && currentSpread > 0.985) {
+      for (var k = 0; k < treePtsArr.length; k++) setShapeAttr(treePtsArr[k], "position", shapeData[k][pendingShape]);
+      for (var m = 0; m < treePtsArr.length; m++) setShapeAttr(treePtsArr[m], "aSpread", shapeData[m].cloud);
+      currentSpread = 0;
+      targetSpread = 0;
+      curShape = pendingShape;
+      pendingShape = null;
+      morphStage = "idle";
+    }
+  }
+
   // 模块 3：聚合 / 散开 阻尼缓动 与 动画循环
   // targetSpread: 0 聚合(树)  1 散开(星云)
   // ==========================================================================
@@ -4081,6 +4201,8 @@ html,body{
 
     // 阻尼缓动：粒子像水一样丝滑流动，拒绝生硬跳变
     currentSpread += (targetSpread - currentSpread) * 0.06;
+    // 形态切换状态机：只在「完全散开」的那一帧交换目标坐标，永不硬切
+    updateMorph();
 
     for (var ti = 0; ti < treePtsArr.length; ti++) {
       treePtsArr[ti].material.uniforms.uSpread.value = currentSpread;
@@ -4129,8 +4251,10 @@ html,body{
 
     updateFirework(dt);
     updateHeartRain(dt);
-    if (ENABLE_AUTO) updateAuto(dt); // 默认关闭自动编排：仅用户主动触发特效
+    if (ENABLE_AUTO && morphStage === "idle") updateAuto(dt); // 默认关闭自动编排：仅用户主动触发特效
 
+    // 空闲电影运镜：拆信封后、3 秒无操作才缓慢环绕；拖动时 markAct() 会立刻置 false
+    controls.autoRotate = entered && morphStage === "idle" && (t - lastActT) > 3;
     controls.update();
     // 自动穿越：沿当前视线方向缩放距离（不改动方位/俯仰），兼容手动拖拽
     fly += (flyTarget - fly) * Math.min(1, dt * 1.2);
@@ -4332,7 +4456,8 @@ html,body{
     var T = THEMES[themeIdx];
     document.body.style.background =
       "radial-gradient(ellipse at 50% 30%, " + T.bg1 + " 0%, " + T.bg2 + " 60%, #030108 100%)";
-    btnTheme.textContent = themeIdx === 0 ? "🎨" : "❄️";
+    btnTheme.textContent = T.emoji || "🎨";
+    btnTheme.title = "配色：" + T.label;
   }
 
   btnTheme.addEventListener("click", function () {
@@ -4408,368 +4533,146 @@ html,body{
   });
 
   // ==========================================================================
-  // 模块 6.7：手势识别（按需加载 MediaPipe）+ 触摸兜底
+
   // ==========================================================================
-  var btnGesture = document.getElementById("btnGesture");
-  var btnSpread = document.getElementById("btnSpread");
-  var gestureBox = document.getElementById("gestureBox");
-  var videoEl = document.getElementById("input_video");
-  var gpCanvas = document.getElementById("gpCanvas");
-  var gpCtx = gpCanvas.getContext("2d");
-  var gestureLabel = document.getElementById("gestureLabel");
-  var gDiagEl = document.getElementById("gDiag");
+  // 模块 6.7：按键交互（换形态 / 星爆 / 烟花 / 爱心雨 / 分享海报）+ 空闲电影运镜
+  // 手势与摄像头模块已整体移除：不再有 MediaPipe、getUserMedia、画中画与推理循环。
+  // ==========================================================================
+  var btnShape = document.getElementById("btnShape");
+  var btnBurst = document.getElementById("btnBurst");
+  var btnFire = document.getElementById("btnFire");
+  var btnHeart = document.getElementById("btnHeart");
+  var btnPoster = document.getElementById("btnPoster");
+  var posterModal = document.getElementById("posterModal");
+  var posterImg = document.getElementById("posterImg");
+  var posterBusy = false;
 
-  var hands = null;
-  var handStream = null;
-  var gestureRunning = false;
-  var gestureBusy = false;
-  var rafId = 0;
-  var lastVideoTime = -1;
-  var inferFrames = 0;        // 真实推理帧数（hands.send 成功的次数）
-  var handsDetected = 0;
-  var lastPinch = null;
-  var CONSISTENT_FRAMES = 4;  // 防抖按「推理帧」计数，不再按 rAF 帧
-  var pendingGesture = "none", pendingCount = 0;
-  var lastFired = null;       // 同一手势只触发一次，回落到 none 才解锁
-  var camState = "-";
-  var modelState = "-";
-  var lmCount = 0;            // 最近一帧模型真正输出的手数量（0 = 模型没给出结果，不是阈值问题）
-  var zeroLmFrames = 0;       // 连续 0 检测的推理帧数，用于把"模型不输出"和"阈值太严"分开
-  var videoInfo = "-";        // 实际取到的分辨率 / readyState
-  var procCanvas = document.createElement("canvas");  // 送帧专用降采样画布
-  var procCtx = null;
+  btnShape.addEventListener("click", function () { cycleShape(); });
+  btnBurst.addEventListener("click", function () { burstToggle(); });
+  btnFire.addEventListener("click", function () { triggerFirework(); });
+  btnHeart.addEventListener("click", function () { triggerHeartRain(); });
+  btnPoster.addEventListener("click", function () { makePoster(); });
 
-  // 多 CDN 回退：jsDelivr / unpkg / jsDelivr(fastly)，单一 CDN 在微信 / 部分移动 WebView 会被拦，导致永远没反应
-  var HANDS_VER = "@mediapipe/hands@0.4.1675469240";
-  var HANDS_CDNS = [
-    "https://cdn.jsdelivr.net/npm/" + HANDS_VER + "/",
-    "https://unpkg.com/" + HANDS_VER + "/",
-    "https://fastly.jsdelivr.net/npm/" + HANDS_VER + "/"
-  ];
-  var handsBase = null;
-
-  var HAND_CONNECTIONS = [
-    [0,1],[1,2],[2,3],[3,4],
-    [0,5],[5,6],[6,7],[7,8],
-    [5,9],[9,10],[10,11],[11,12],
-    [9,13],[13,14],[14,15],[15,16],
-    [13,17],[17,18],[18,19],[19,20],[17,0]
-  ];
-
-  function setGStatus(text, cls) {
-    gestureLabel.textContent = text;
-    gestureLabel.className = cls || "st-idle";
+  // ---- 空闲电影运镜：3 秒无操作缓慢环绕；手动拖动立即停，松手 3 秒后恢复 ----
+  var lastActT = 0;
+  var idleTimer = null;
+  function markAct() {
+    lastActT = clock.getElapsedTime();
+    controls.autoRotate = false;
   }
-
-  // 诊断面板：摄像头 / 模型 / 推理帧 / 检测到手 / lm / 捏合比 / 视频尺寸
-  function renderDiag() {
-    if (!gDiagEl) return;
-    var camCls = camState === "OK" ? "ok" : (camState === "-" ? "" : "bad");
-    var modCls = modelState === "OK" ? "ok" : (modelState === "-" ? "" : "bad");
-    var lmCls = lmCount > 0 ? "ok" : (inferFrames > 0 ? "bad" : "");
-    var p = (lastPinch === null || lastPinch === undefined) ? "-" : lastPinch.toFixed(2);
-    gDiagEl.innerHTML =
-      '摄像头: <span class="' + camCls + '">' + camState + '</span> | 模型: <span class="' + modCls + '">' + modelState + '</span><br>' +
-      '推理帧: ' + inferFrames + ' | 检测到手: ' + handsDetected + ' | 捏合比: ' + p + '<br>' +
-      'lm: <span class="' + lmCls + '">' + lmCount + '</span> | video: ' + videoInfo;
-  }
-  renderDiag();
-
-  function lmDist(lm, a, b) {
-    var dx = lm[a][0]-lm[b][0], dy = lm[a][1]-lm[b][1], dz = (lm[a][2]||0)-(lm[b][2]||0);
-    return Math.sqrt(dx*dx+dy*dy+dz*dz);
-  }
-
-  // 手势判定（分母统一用固定手掌尺度 palm = dist(wrist0, middle_mcp9)）
-  function classifyGesture(lm) {
-    if (!lm || lm.length < 21) return { g: "none", pinch: null };
-    var palm = lmDist(lm, 0, 9);
-    if (!(palm > 1e-6)) return { g: "none", pinch: null };
-    var pinch = lmDist(lm, 4, 8) / palm;                 // 拇指尖→食指尖，分母不会被捏合挤小
-    var tips = [8, 12, 16, 20];
-    var sum = 0, curled = 0;
-    for (var i = 0; i < tips.length; i++) {
-      var d = lmDist(lm, tips[i], 0) / palm;             // 指尖→腕，张开约 1.8~2.2，握拳约 0.6~0.8
-      sum += d;
-      if (i > 0 && d < 1.05) curled++;                   // 中指/无名指/小指是否蜷曲（比心判定用）
-    }
-    var spreadRatio = sum / tips.length;
-    if (pinch < 0.46 && curled >= 2) return { g: "heart", pinch: pinch };  // 比心：拇指食指靠拢 + 其余三指蜷曲
-    if (pinch < 0.40) return { g: "pinch", pinch: pinch };
-    if (spreadRatio > 1.35) return { g: "open", pinch: pinch };
-    if (spreadRatio < 0.85) return { g: "fist", pinch: pinch };
-    return { g: "none", pinch: pinch };
-  }
-
-  function gestureLabelText(g) {
-    if (g === "pinch") return "捏合 · 放烟花";
-    if (g === "heart") return "💗 比心 · 爱心雨";
-    if (g === "fist") return "✊ 握拳 · 聚合";
-    if (g === "open") return "🖐 张开 · 散开";
-    return "未检测到手";
-  }
-
-  function drawSkeleton(lm) {
-    gpCtx.clearRect(0, 0, gpCanvas.width, gpCanvas.height);
-    if (!lm) return;
-    var W = gpCanvas.width, H = gpCanvas.height;
-    function pt(i) { var p = lm[i]; return [(1 - p[0]) * W, p[1] * H]; }
-    gpCtx.strokeStyle = "rgba(143,240,192,.85)"; gpCtx.lineWidth = 1.5;
-    HAND_CONNECTIONS.forEach(function (c) {
-      var a = pt(c[0]), b = pt(c[1]);
-      gpCtx.beginPath(); gpCtx.moveTo(a[0], a[1]); gpCtx.lineTo(b[0], b[1]); gpCtx.stroke();
-    });
-    gpCtx.fillStyle = "#ffe9d6";
-    for (var i = 0; i < 21; i++) {
-      var q = pt(i); gpCtx.beginPath(); gpCtx.arc(q[0], q[1], 2.5, 0, Math.PI * 2); gpCtx.fill();
-    }
-  }
-
-  function applyGesture(g) {
-    if (g === "fist") targetSpread = 0;
-    else if (g === "open") targetSpread = 1;
-    else if (g === "pinch") triggerFirework();
-    else if (g === "heart") triggerHeartRain();
-  }
-
-  function withTimeout(p, ms, msg) {
-    return Promise.race([p, new Promise(function (_, reject) {
-      setTimeout(function () { reject(new Error(msg || "超时")); }, ms);
-    })]);
-  }
-
-  // 动态插入 <script>，带超时与错误区分（不能只等 onload，WebView 里可能永远不回调）
-  function loadScriptOnce(url, ms) {
-    return new Promise(function (resolve, reject) {
-      var s = document.createElement("script");
-      var done = false;
-      var timer = setTimeout(function () {
-        if (done) return; done = true;
-        s.onload = s.onerror = null;
-        reject(new Error("CDN 加载超时"));
-      }, ms);
-      s.src = url; s.async = true; s.crossOrigin = "anonymous";
-      s.onload = function () { if (done) return; done = true; clearTimeout(timer); resolve(); };
-      s.onerror = function () { if (done) return; done = true; clearTimeout(timer); reject(new Error("CDN 加载失败")); };
-      document.head.appendChild(s);
-    });
-  }
-
-  // 依次尝试多个 CDN，直到 window.Hands 就绪
-  async function ensureHandsLib() {
-    if (window.Hands) return;
-    var lastErr = null;
-    for (var i = 0; i < HANDS_CDNS.length; i++) {
-      try {
-        modelState = "加载中" + (i + 1) + "/" + HANDS_CDNS.length;
-        renderDiag();
-        await loadScriptOnce(HANDS_CDNS[i] + "hands.js", 9000);
-        if (window.Hands) { handsBase = HANDS_CDNS[i]; return; }
-        throw new Error("脚本已下载但未注册 Hands");
-      } catch (e) {
-        lastErr = e;
-      }
-    }
-    throw new Error("模型 CDN 全部失败" + (lastErr && lastErr.message ? "（" + lastErr.message + "）" : ""));
-  }
-
-  function createHands() {
-    if (!window.Hands) throw new Error("Hands 未就绪");
-    hands = new window.Hands({ locateFile: function (f) { return handsBase + f; } });
-    hands.setOptions({
-      maxNumHands: 1,
-      modelComplexity: 1,            // 切回 Full 模型：Lite 对"小手占比"极不敏感，是检测到手恒为 0 的主因之一
-      minDetectionConfidence: 0.5,   // 首次检出阈值放松
-      minTrackingConfidence: 0.4,    // 跟踪阈值放松，允许轻微抖动继续跟踪
-      selfieMode: false              // 输入是原始（未镜像）帧，镜像只做在画中画 canvas 上，避免二次翻转坐标错乱
-    });
-    hands.onResults(onHandResults);
-    // 送帧专用的小画布：统一缩到 512×384 再喂模型，避免手机默认 1080p/4K 让手在画面里占比过小
-    procCanvas.width = 512; procCanvas.height = 384;
-    procCtx = procCanvas.getContext("2d");
-  }
-
-  // 结果回调：只在这里做判定 / 骨架 / 诊断，循环本身仍由 rAF 驱动
-  function onHandResults(results) {
-    inferFrames++;
-    var arr = (results && results.multiHandLandmarks) ? results.multiHandLandmarks : null;
-    lmCount = arr ? arr.length : 0;                      // 模型真正输出的手数量
-    var lm = (arr && arr[0]) || null;
-    handsDetected = lm ? 1 : 0;
-    if (lm) zeroLmFrames = 0; else zeroLmFrames++;
-    // 连续 90 推理帧都输出 0：说明是模型没给结果（资产/输入问题），不是阈值太严，明确提示而非静默
-    if (zeroLmFrames === 90 && inferFrames > 0) {
-      setGStatus("画面已就绪但模型未输出（lm=0）：请把手掌完整放入小窗中央", "st-err");
-    }
-    drawSkeleton(lm);
-    var cl = classifyGesture(lm);
-    lastPinch = cl.pinch;
-    var g = cl.g;
-    if (g === pendingGesture) { pendingCount++; } else { pendingGesture = g; pendingCount = 1; }
-    if (pendingCount >= CONSISTENT_FRAMES) {
-      if (g === "none") {
-        lastFired = null;
-        setGStatus("未检测到手", "st-looking");
-      } else if (g !== lastFired) {
-        lastFired = g;
-        applyGesture(g);
-        setGStatus(gestureLabelText(g) + (cl.pinch !== null ? "（捏合比 " + cl.pinch.toFixed(2) + "）" : ""), "st-handed");
-      } else {
-        setGStatus(gestureLabelText(g) + " · 已触发，请松手再做", "st-grab");
-      }
-    }
-    renderDiag();
-  }
-
-  async function startGesture() {
-    if (gestureRunning || gestureBusy) return;
-    gestureBusy = true;
-    btnGesture.disabled = true;
-    camState = "-"; modelState = "加载中";
-    inferFrames = 0; handsDetected = 0; lastPinch = null;
-    lmCount = 0; zeroLmFrames = 0;
-    setGStatus("正在加载手势模型…", "st-looking");
-    renderDiag();
-    try {
-      if (!window.isSecureContext) throw new Error("非 HTTPS 环境，浏览器禁止调用摄像头");
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("当前浏览器不支持摄像头调用");
-      }
-      // 模型资产：多 CDN 依次回退（hands.js 与 locateFile 的 wasm/binarypb 同源同 CDN，避免跨域混载）
-      await ensureHandsLib();
-      createHands();
-      modelState = "OK";
-      renderDiag();
-      setGStatus("正在打开摄像头…", "st-looking");
-
-      handStream = await withTimeout(navigator.mediaDevices.getUserMedia({
-        // 显式 4:3 / 640×480：手机默认常给 1080p 甚至 4K，手在画面里占比过小是"检测到手=0"的常见诱因
-        video: {
-          facingMode: "user",
-          width: { ideal: 640, max: 960 },
-          height: { ideal: 480, max: 720 },
-          aspectRatio: { ideal: 4 / 3 },
-          frameRate: { ideal: 24, max: 30 }
-        },
-        audio: false
-      }), 10000, "摄像头打开超时");
-
-      // 移动端必需：muted + playsinline + 真的开始播放，否则 hands.send 拿到的是黑帧
-      videoEl.muted = true;
-      videoEl.setAttribute("playsinline", "");
-      videoEl.setAttribute("webkit-playsinline", "");
-      videoEl.setAttribute("muted", "");
-      videoEl.srcObject = handStream;
-      await new Promise(function (resolve, reject) {
-        var t = setTimeout(function () { reject(new Error("摄像头画面超时")); }, 8000);
-        function ok() { clearTimeout(t); resolve(); }
-        if (videoEl.readyState >= 1 && videoEl.videoWidth > 0) { ok(); return; }
-        videoEl.onloadedmetadata = ok;
-        videoEl.onplaying = ok;
-      });
-      await videoEl.play();  // 必须真正播放
-      if (!videoEl.videoWidth) throw new Error("摄像头画面尺寸为 0");
-
-      // 把真实取到的分辨率 / 帧率摊到诊断行上（判断是"模型不输出"还是"取景不对"）
-      var st = handStream.getVideoTracks()[0];
-      var ss = st && st.getSettings ? st.getSettings() : {};
-      videoInfo = videoEl.videoWidth + "x" + videoEl.videoHeight +
-        (ss.frameRate ? " @" + Math.round(ss.frameRate) + "fps" : "");
-      camState = "OK";
-      gestureRunning = true;
-      gestureBox.classList.add("show");
-      btnGesture.classList.add("on");
-      btnGesture.textContent = "✋ 手势开启中";
-      setGStatus("寻找手部…", "st-looking");
-      renderDiag();
-      gestureBusy = false;
-      btnGesture.disabled = false;
-      loopHand();
-    } catch (err) {
-      var name = (err && err.name) ? err.name : "";
-      var msg = (err && err.message) ? err.message : "未知错误";
-      if (name === "NotAllowedError" || name === "SecurityError") { camState = "NotAllowedError"; msg = "摄像头权限被拒绝"; }
-      else if (name === "NotFoundError" || name === "OverconstrainedError") { camState = "NotFoundError"; msg = "未找到可用摄像头"; }
-      else if (name === "NotReadableError") { camState = "NotReadableError"; msg = "摄像头被其他应用占用"; }
-      else if (camState !== "OK") { camState = name || "失败"; }
-      if (modelState !== "OK") modelState = "失败";
-      cleanupGesture();
-      // 失败也要把诊断小窗留在屏幕上，明确告诉用户是权限 / 摄像头 / CDN 哪一环出的问题
-      gestureBox.classList.add("show");
-      setGStatus("手势不可用：" + msg + "（已保留触摸兜底）", "st-err");
-      renderDiag();
-      toast("手势识别不可用：" + msg);
-    }
-  }
-
-  // 检测循环：video 就绪才发帧 + busy 防重入 + 用标准 hands.send({image})
-  function loopHand() {
-    if (!gestureRunning) return;
-    if (gestureBusy) { rafId = requestAnimationFrame(loopHand); return; }
-    if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.currentTime !== lastVideoTime) {
-      lastVideoTime = videoEl.currentTime;
-      // 关键修复：不再直喂 video，而是居中裁成 4:3 并降采样到 512×384 再送模型。
-      // 手机常给出 1080p/4K，手在整帧里占比过小，MediaPipe 直接检测不到；统一尺寸后同一距离下手的相对面积稳定。
-      var vw = videoEl.videoWidth, vh = videoEl.videoHeight;
-      var cw = procCanvas.width, ch = procCanvas.height;
-      var scale = Math.max(cw / vw, ch / vh);
-      var sw = cw / scale, sh = ch / scale;
-      procCtx.drawImage(videoEl, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, cw, ch);
-      gestureBusy = true;
-      Promise.resolve()
-        .then(function () { return hands.send({ image: procCanvas }); })
-        .catch(function (e) {
-          modelState = "推理失败";
-          setGStatus("推理异常：" + (e && e.message ? e.message : e), "st-err");
-          renderDiag();
-        })
-        .then(function () { gestureBusy = false; });
-    }
-    rafId = requestAnimationFrame(loopHand);
-  }
-
-  function cleanupGesture() {
-    gestureRunning = false;
-    gestureBusy = false;
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-    if (handStream) { handStream.getTracks().forEach(function (t) { t.stop(); }); handStream = null; }
-    if (videoEl) { try { videoEl.pause(); } catch (e) {} try { videoEl.srcObject = null; } catch (e2) {} }
-    if (hands) { try { hands.close(); } catch (e3) {} hands = null; }
-    if (gpCtx) gpCtx.clearRect(0, 0, gpCanvas.width, gpCanvas.height);
-    gestureBox.classList.remove("show");
-    btnGesture.classList.remove("on");
-    btnGesture.disabled = false;
-    btnGesture.textContent = "✋ 开启手势";
-    lastFired = null; pendingGesture = "none"; pendingCount = 0;
-    lmCount = 0; handsDetected = 0; lastPinch = null; zeroLmFrames = 0;
-    setGStatus("等待开启手势", "st-idle");
-  }
-
-  function stopGesture() {
-    cleanupGesture();
-    renderDiag();
-  }
-
-  btnGesture.addEventListener("click", function () { gestureRunning ? stopGesture() : startGesture(); });
-
-  // ---- 触摸兜底：聚合 / 散开按钮 ----
-  function refreshSpreadBtn() { btnSpread.textContent = targetSpread > 0.5 ? "🔀 聚合" : "🔀 散开"; }
-  btnSpread.addEventListener("click", function () {
-    targetSpread = targetSpread > 0.5 ? 0 : 1;
-    refreshSpreadBtn();
+  ["pointerdown", "wheel", "touchstart"].forEach(function (ev) {
+    window.addEventListener(ev, markAct, { passive: true });
   });
-  refreshSpreadBtn();
+  function scheduleResume() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { if (entered) controls.autoRotate = true; }, 3000);
+  }
+  window.addEventListener("pointerup", scheduleResume);
+  window.addEventListener("touchend", scheduleResume);
+  controls.autoRotateSpeed = 0.45;
+
+  // ---- 分享海报：同帧渲染后立刻取帧（移动端无需 preserveDrawingBuffer，不额外耗显存）----
+  var SHARE_URL = (location.origin + location.pathname).replace(/index\.html$/, "");
+
+  function makePoster() {
+    if (posterBusy) return;
+    posterBusy = true;
+    toast("正在生成分享海报…");
+    composer.render();
+    var shot = null;
+    try { shot = renderer.domElement.toDataURL("image/jpeg", 0.92); } catch (e) { shot = null; }
+    var qr = new Image();
+    qr.crossOrigin = "anonymous";
+    var done = false;
+    function go(img) {
+      if (done) return;
+      done = true;
+      drawPoster(shot, img);
+    }
+    qr.onload = function () { go(qr); };
+    qr.onerror = function () { go(null); };
+    qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=1&data=" + encodeURIComponent(SHARE_URL);
+    setTimeout(function () { go(null); }, 2500);   // 二维码加载失败不阻断海报
+  }
+
+  function drawPoster(shot, qrImg) {
+    var W = 750, H = 1200;
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    var g = cv.getContext("2d");
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#05080f");
+    bg.addColorStop(0.5, "#0a1120");
+    bg.addColorStop(1, "#03040a");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+
+    if (shot) {
+      var areaH = 760;
+      var sc = Math.max(W / shot.width, areaH / shot.height);
+      var dw = shot.width * sc, dh = shot.height * sc;
+      g.save();
+      g.beginPath(); g.rect(0, 0, W, areaH); g.clip();
+      g.drawImage(shot, (W - dw) / 2, (areaH - dh) / 2, dw, dh);
+      g.restore();
+      var fade = g.createLinearGradient(0, areaH - 190, 0, areaH + 30);
+      fade.addColorStop(0, "rgba(8,12,22,0)");
+      fade.addColorStop(1, "rgba(8,12,22,1)");
+      g.fillStyle = fade;
+      g.fillRect(0, areaH - 190, W, 230);
+    }
+
+    g.textAlign = "center";
+    g.fillStyle = "#ffe9c2";
+    g.font = "700 44px 'PingFang SC','Microsoft YaHei',sans-serif";
+    g.fillText("Merry Christmas", W / 2, 838);
+    g.fillStyle = "#ff9fb4";
+    g.font = "700 32px 'PingFang SC','Microsoft YaHei',sans-serif";
+    g.fillText("送给 " + TO, W / 2, 892);
+    g.fillStyle = "rgba(215,228,246,.86)";
+    g.font = "400 24px 'PingFang SC','Microsoft YaHei',sans-serif";
+    g.fillText(MSG, W / 2, 942);
+
+    g.strokeStyle = "rgba(143,196,255,.28)";
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(90, 992); g.lineTo(W - 90, 992); g.stroke();
+
+    g.fillStyle = "rgba(160,180,210,.75)";
+    g.font = "400 20px 'PingFang SC','Microsoft YaHei',sans-serif";
+    g.textAlign = "left";
+    g.fillText("长按图片保存 · 扫码看同款星河圣诞树", 70, 1052);
+
+    if (qrImg) {
+      try {
+        g.fillStyle = "#ffffff";
+        g.fillRect(W - 218, 1006, 152, 152);
+        g.drawImage(qrImg, W - 212, 1012, 140, 140);
+      } catch (e) { /* 二维码绘制失败就当没有 */ }
+    }
+    try {
+      posterImg.src = cv.toDataURL("image/jpeg", 0.92);
+      posterModal.classList.remove("hidden");
+      toast("海报已生成，长按保存");
+    } catch (e2) {
+      // 极端情况（画布被外来图片污染）：去掉二维码重画一次
+      g.fillStyle = "#0a1120"; g.fillRect(W - 220, 1004, 158, 158);
+      posterImg.src = cv.toDataURL("image/jpeg", 0.92);
+      posterModal.classList.remove("hidden");
+    }
+    posterBusy = false;
+  }
 
   // ---- 触摸兜底：双击画面触发放烟花（拆封解锁后可用）----
   canvas.addEventListener("dblclick", function () { if (entered) triggerFirework(); });
 
-  window.addEventListener("pagehide", stopGesture);
 
   // 委托关闭：遮罩 / ✕ 按钮
   document.querySelectorAll("[data-close]").forEach(function (el) {
     el.addEventListener("click", function () {
       var which = el.getAttribute("data-close");
-      if (which === "letter") closeLetter(); else closeAlbum();
+      if (which === "letter") closeLetter();
+      else if (which === "poster") posterModal.classList.add("hidden");
+      else closeAlbum();
     });
   });
 
