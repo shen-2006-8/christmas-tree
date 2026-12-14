@@ -2150,6 +2150,96 @@ html,body{
   text-align:center;padding:30px;color:var(--pink-soft);
 }
 
+/* ==================================================================
+   七、拆信封开场仪式
+================================================================== */
+#envelope{
+  position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 35%, #0d1a2a 0%, #03070f 65%, #010306 100%);
+  transition:opacity .5s ease;
+}
+#envelope.env-hidden{opacity:0;pointer-events:none;}
+.env-stage{display:flex;flex-direction:column;align-items:center;}
+.env-card{position:relative;width:min(72vw,320px);height:210px;perspective:900px;}
+.env-flap{
+  position:absolute;left:0;top:0;width:100%;height:0;
+  border-left:min(36vw,160px) solid transparent;
+  border-right:min(36vw,160px) solid transparent;
+  border-top:105px solid #2b4a6b;
+  transform-origin:top center;transition:transform .5s ease;z-index:3;
+}
+.env-body{
+  position:absolute;left:0;bottom:0;width:100%;height:168px;
+  background:linear-gradient(160deg,#e9f1fb 0%,#cfe2f6 100%);
+  border-radius:10px;box-shadow:0 22px 50px rgba(0,0,0,.55),0 0 34px rgba(143,196,255,.18);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+}
+.env-seal{
+  width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:30px;color:#fff;background:radial-gradient(circle at 35% 30%,#ff7a86,#c8273a 70%);
+  box-shadow:0 6px 18px rgba(200,39,58,.5),0 0 22px rgba(255,85,102,.45);
+  cursor:pointer;transition:transform .25s ease,box-shadow .25s ease;
+  animation:sealPulse 2s ease-in-out infinite;
+}
+.env-seal:hover,.env-seal:active{transform:scale(1.1);}
+.env-hint{color:#33506e;font-size:13px;letter-spacing:2px;}
+#envelope.opening .env-flap{transform:rotateX(-180deg);}
+#envelope.opening .env-card{animation:envFloat .6s ease forwards;}
+@keyframes sealPulse{0%,100%{box-shadow:0 6px 18px rgba(200,39,58,.5),0 0 16px rgba(255,85,102,.35);}50%{box-shadow:0 6px 22px rgba(200,39,58,.6),0 0 30px rgba(255,85,102,.6);}}
+@keyframes envFloat{to{transform:translateY(-30px) scale(.92);opacity:0;}}
+
+/* ==================================================================
+   八、通用弹窗（信纸 / 相册）
+================================================================== */
+.modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;}
+.modal.hidden{display:none;}
+.modal-mask{position:absolute;inset:0;background:rgba(2,6,14,.66);backdrop-filter:blur(4px);}
+.modal-close{
+  position:absolute;top:16px;right:18px;z-index:3;width:34px;height:34px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.25);background:rgba(8,18,32,.6);color:#fff;font-size:15px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.modal-close:hover{background:rgba(143,196,255,.25);}
+
+/* 信纸卡片 */
+.letter-card{
+  position:relative;z-index:2;width:min(86vw,430px);max-height:80vh;overflow-y:auto;
+  background:linear-gradient(165deg,#fffdf7 0%,#f6ecdc 100%);border-radius:14px;padding:28px 26px 24px;
+  box-shadow:0 26px 60px rgba(0,0,0,.6),0 0 40px rgba(255,207,126,.16);
+  animation:cardIn .45s cubic-bezier(.2,1.3,.4,1);
+}
+.letter-title{font-family:"STKaiti","KaiTi",serif;font-size:21px;color:#7a3a46;text-align:center;letter-spacing:1px;margin-bottom:6px;}
+.letter-to{font-family:"STKaiti","KaiTi",serif;font-size:16px;color:#5a3a44;margin:10px 0 12px;}
+.letter-body{font-family:"STKaiti","KaiTi",serif;color:#4a3a38;font-size:15px;line-height:1.9;}
+.letter-body p{margin-bottom:12px;}
+.letter-sign{font-family:"STKaiti","KaiTi",serif;text-align:right;color:#5a3a44;font-size:16px;margin-top:16px;}
+.letter-date{font-family:"STKaiti","KaiTi",serif;text-align:right;color:#8a7a72;font-size:13px;margin-top:4px;}
+
+/* 相册舞台 */
+.album-stage{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;}
+.wish-card{
+  width:min(74vw,300px);min-height:330px;border-radius:18px;padding:26px 22px;
+  background:linear-gradient(165deg,#2b4a6b 0%,#16324d 55%,#0d2238 100%);
+  box-shadow:0 24px 55px rgba(0,0,0,.6),0 0 34px rgba(143,196,255,.22);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;
+  animation:cardIn .4s cubic-bezier(.2,1.3,.4,1);
+}
+.wish-card-deco-top,.wish-card-deco-bottom{font-size:16px;letter-spacing:4px;opacity:.85;}
+.wish-card-title{font-family:"STKaiti","KaiTi",serif;font-size:24px;color:#ffd98a;letter-spacing:3px;}
+.wish-card-wish{font-family:"STKaiti","KaiTi",serif;color:#eef4ff;font-size:15px;line-height:1.9;}
+.album-nav{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:42px;height:42px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.25);background:rgba(8,18,32,.6);color:#fff;font-size:24px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.album-nav:hover{background:rgba(143,196,255,.25);}
+.album-nav.prev{left:10px;}
+.album-nav.next{right:10px;}
+.album-dots{position:absolute;bottom:18px;left:0;right:0;z-index:3;display:flex;gap:8px;justify-content:center;}
+.album-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3);transition:all .25s ease;}
+.album-dots i.on{background:var(--gold);width:18px;border-radius:4px;}
+@keyframes cardIn{from{transform:translateY(18px) scale(.94);opacity:0;}}
+
 /* 窄屏适配 */
 @media (max-width:640px){
   .editor{top:auto;bottom:22%;left:6%;font-size:11px;max-width:62%;}
@@ -2157,6 +2247,9 @@ html,body{
   .toolbar{bottom:14px;gap:8px;}
   .tool-btn{padding:8px 12px;font-size:12px;}
   .polaroid{max-width:46vw;top:11%;}
+  .letter-card{padding:22px 18px;}
+  .album-nav.prev{left:2px;}
+  .album-nav.next{right:2px;}
 }
 </style>
 </head>
@@ -2166,6 +2259,19 @@ html,body{
   <div id="loader">
     <div class="snow">❄</div>
     <p>正在点亮星河圣诞树…</p>
+  </div>
+
+  <!-- 拆信封开场仪式 -->
+  <div id="envelope" class="env-hidden">
+    <div class="env-stage">
+      <div class="env-card" id="envCard">
+        <div class="env-flap"></div>
+        <div class="env-body">
+          <div class="env-seal" id="envSeal">❄</div>
+          <div class="env-hint">轻触印章，拆开这封来信</div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- 3D 画布 -->
@@ -2195,6 +2301,8 @@ html,body{
   <!-- 底部工具栏：上传照片 / 生成分享海报 -->
   <div class="toolbar">
     <button class="tool-btn" id="btnPhoto">📷 上传照片</button>
+    <button class="tool-btn" id="btnLetter">💌 来信</button>
+    <button class="tool-btn" id="btnAlbum">🎁 相册</button>
   </div>
 
   <!-- 右上角：主题切换 / 静音 -->
@@ -2205,6 +2313,37 @@ html,body{
 
   <!-- 顶部提示 -->
   <div id="toast"></div>
+
+  <!-- 来信信纸弹窗 -->
+  <div id="letterModal" class="modal hidden">
+    <div class="modal-mask" data-close="letter"></div>
+    <div class="letter-card">
+      <button class="modal-close" data-close="letter">✕</button>
+      <div class="letter-title" id="letterTitle"></div>
+      <div class="letter-to" id="letterTo"></div>
+      <div class="letter-body" id="letterBody"></div>
+      <div class="letter-sign" id="letterSign"></div>
+      <div class="letter-date" id="letterDate"></div>
+    </div>
+  </div>
+
+  <!-- 祝福卡片相册弹窗 -->
+  <div id="albumModal" class="modal hidden">
+    <div class="modal-mask" data-close="album"></div>
+    <button class="modal-close" data-close="album">✕</button>
+    <button class="album-nav prev" id="albumPrev" aria-label="上一张">‹</button>
+    <div class="album-stage">
+      <div class="wish-card" id="wishCard">
+        <div class="wish-card-deco-top">✨ 🌿 ✨</div>
+        <div class="wish-card-title" id="wishCardTitle"></div>
+        <div class="wish-card-wish" id="wishCardWish"></div>
+        <div class="wish-card-deco-bottom">🍒 ✨ 🌿</div>
+      </div>
+    </div>
+    <button class="album-nav next" id="albumNext" aria-label="下一张">›</button>
+    <div class="album-dots" id="albumDots"></div>
+  </div>
+
   <input type="file" id="fileInput" accept="image/*" hidden />
 
   <div id="fatal">当前浏览器不支持 WebGL，无法打开圣诞树。</div>
@@ -2219,6 +2358,30 @@ html,body{
   var params = new URLSearchParams(location.search);
   var TO = params.get("to") || "王宇静";
   var MSG = params.get("msg") || "Merry Christmas";
+
+  // ---- 来信信件文案（定稿小作文）----
+  var LETTER = {
+    title: "给宇静同学的一封暖心来信",
+    to: "王宇静同学：",
+    body: [
+      "圣诞快乐呀。写下这些的时候，外面已经有些冷了，想先跟你说一句，早晚出门记得多添件衣服，别让自己着凉。日子再忙，也请把自己放在第一位，先好好照顾自己，别的都可以慢慢来。",
+      "其实我一直惦记着你的身体。生理期前后，尽量别碰太辣、太冷和油腻的东西，多喝些温水，注意小腹和腰腹的保暖，别硬撑着扛过去。平时可以多吃点蛋类、瘦肉、豆制品，这些好消化又补营养，红枣、菠菜也能帮着补补铁；要是小腹有坠胀的感觉，用温毛巾轻轻敷一会儿，会舒服很多。真要是疼得明显、或者身体哪里不舒服，千万别一个人憋着，找身边信任的人说说，必要时也可以问问医护人员。还有一件小事，就是三餐一定要按时吃，再忙也别敷衍自己，好好吃饭，身体才扛得住后面所有的事。",
+      "年末这段日子，希望你一切顺利，心情也一直亮亮的。学习上遇到的小烦恼、生活里说不出口的小情绪，都可以随时讲给我听，我一直都在。不用总逼着自己把每件事都做到完美，累了就歇一会儿，也不必一直撑着坚强——在我这里，你可以放心放松下来。",
+      "愿你照顾好自己，天天开心。"
+    ],
+    sign: "申某某",
+    date: "2026年12月14日"
+  };
+
+  // ---- 祝福卡片相册 ----
+  var WISH_CARDS = [
+    { title: "圣诞快乐", wish: "愿这个冬天，所有的期待都如约而至，所有的温柔都不期而遇。" },
+    { title: "平安喜乐", wish: "愿你平安顺遂，喜乐无忧，日子被爱意和暖意填满。" },
+    { title: "心想事成", wish: "愿你许下的愿望慢慢发芽，想去的地方都能抵达，想做的事都有回响。" },
+    { title: "岁岁常欢", wish: "愿你三冬暖，愿你春不寒；愿你天黑有灯，下雨有伞，一路上有良人相伴。" },
+    { title: "万事胜意", wish: "愿你接下来的每一步都走得从容，比你想象的还要顺利，还要欢喜。" },
+    { title: "冬日暖阳", wish: "把这个冬天的第一份祝福送给你，愿你心里有光，身上有暖，天天都开心。" }
+  ];
   // 自检参数：?spread=1 开场即散开为星云（默认 0 聚合为树）
   var AUTO_SPREAD = parseFloat(params.get("spread") || "0");
 
@@ -2303,6 +2466,8 @@ html,body{
   controls.minDistance = 5;
   controls.maxDistance = 20;
   controls.enablePan = false;
+  controls.enabled = false; // 拆信封前锁定视角，开场仪式后解锁
+  var entered = false;
 
   // 自动镜头穿越：散开段前推进星系，烟花段拉回；只改视线距离，不重置方位/俯仰，兼容手动拖拽
   var BASE_DIST = camera.position.distanceTo(controls.target);
@@ -3910,12 +4075,94 @@ html,body{
   });
 
   // ==========================================================================
+  // 模块 6.6：来信信纸 / 祝福相册 / 开场信封
+  // ==========================================================================
+  var letterModal = document.getElementById("letterModal");
+  var albumModal = document.getElementById("albumModal");
+  var btnLetter = document.getElementById("btnLetter");
+  var btnAlbum = document.getElementById("btnAlbum");
+
+  function fillLetter() {
+    document.getElementById("letterTitle").textContent = LETTER.title;
+    document.getElementById("letterTo").textContent = LETTER.to;
+    var bodyEl = document.getElementById("letterBody");
+    bodyEl.innerHTML = "";
+    LETTER.body.forEach(function (p) {
+      var para = document.createElement("p");
+      para.textContent = p;
+      bodyEl.appendChild(para);
+    });
+    document.getElementById("letterSign").textContent = LETTER.sign;
+    document.getElementById("letterDate").textContent = LETTER.date;
+  }
+
+  function openLetter() {
+    fillLetter();
+    letterModal.classList.remove("hidden");
+  }
+  function closeLetter() {
+    letterModal.classList.add("hidden");
+    // 若处于自动编排的来信阶段，关闭后回到聚合循环
+    if (autoPhase === 4) { autoPhase = 0; autoTimer = 0; }
+  }
+  btnLetter.addEventListener("click", openLetter);
+
+  // ---- 祝福卡片相册 ----
+  var albumIdx = 0;
+  var wishCardTitle = document.getElementById("wishCardTitle");
+  var wishCardWish = document.getElementById("wishCardWish");
+  var albumDots = document.getElementById("albumDots");
+  (function () {
+    var dotsHtml = "";
+    WISH_CARDS.forEach(function (_, i) { dotsHtml += "<i" + (i === 0 ? ' class="on"' : "") + "></i>"; });
+    albumDots.innerHTML = dotsHtml;
+  })();
+  function renderAlbum() {
+    var c = WISH_CARDS[albumIdx];
+    wishCardTitle.textContent = c.title;
+    wishCardWish.textContent = c.wish;
+    var dots = albumDots.children;
+    for (var i = 0; i < dots.length; i++) dots[i].className = i === albumIdx ? "on" : "";
+  }
+  function openAlbum() { renderAlbum(); albumModal.classList.remove("hidden"); }
+  function closeAlbum() { albumModal.classList.add("hidden"); }
+  btnAlbum.addEventListener("click", openAlbum);
+  document.getElementById("albumPrev").addEventListener("click", function () {
+    albumIdx = (albumIdx - 1 + WISH_CARDS.length) % WISH_CARDS.length; renderAlbum();
+  });
+  document.getElementById("albumNext").addEventListener("click", function () {
+    albumIdx = (albumIdx + 1) % WISH_CARDS.length; renderAlbum();
+  });
+
+  // 委托关闭：遮罩 / ✕ 按钮
+  document.querySelectorAll("[data-close]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var which = el.getAttribute("data-close");
+      if (which === "letter") closeLetter(); else closeAlbum();
+    });
+  });
+
+  // ---- 拆信封开场 ----
+  var envelope = document.getElementById("envelope");
+  var envSeal = document.getElementById("envSeal");
+  envSeal.addEventListener("click", function () {
+    initAudio(); // 借用户手势解锁音频，满足移动端自动播放策略
+    envelope.classList.add("opening");
+    setTimeout(function () {
+      envelope.classList.add("env-hidden");
+      entered = true;
+      controls.enabled = true;
+    }, 600);
+  });
+
+  // ==========================================================================
   // 模块 7：自动播放编排（无需手势，按时间轴循环：聚合 → 散开 → 烟花 → 爱心雨）
   // ==========================================================================
-  var autoPhase = 0;        // 0 聚合展示  1 散开星云  2 烟花联动  3 爱心雨
+  var autoPhase = 0;        // 0 聚合  1 散开星云  2 烟花联动  3 爱心雨  4 来信
   var autoTimer = 0;
   var fwDone = false;
   var heartDone = false;
+  var letterShown = false;   // 来信是否已在编排中自动弹出过（只弹一次）
 
   var AUTO_PHASE_TIME = { tree: 4.5, spread: 4.0 };
 
@@ -3941,7 +4188,16 @@ html,body{
       case 3: // 全屏爱心雨
         flyTarget = 0;
         if (!heartBusy && !heartPts) triggerHeartRain();
-        if (heartDone) { heartDone = false; autoPhase = 0; autoTimer = 0; }
+        if (heartDone) {
+          heartDone = false;
+          if (!letterShown) { autoPhase = 4; autoTimer = 0; } // 进入来信阶段
+          else { autoPhase = 0; autoTimer = 0; }
+        }
+        break;
+      case 4: // 来信：停止特效，展示信纸（关闭后由 closeLetter 回到聚合）
+        targetSpread = 0;
+        flyTarget = 0;
+        if (!letterShown) { letterShown = true; openLetter(); }
         break;
     }
   }
@@ -4037,10 +4293,11 @@ html,body{
     getSpread: function () { return currentSpread; }
   };
 
-  // 首帧渲染后淡出 Loading
+  // 首帧渲染后淡出 Loading，再弹出拆信封开场
   requestAnimationFrame(function () {
     setTimeout(function () {
       document.getElementById("loader").classList.add("hide");
+      setTimeout(function () { envelope.classList.remove("env-hidden"); }, 300);
     }, 400);
   });
 
