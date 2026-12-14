@@ -2104,6 +2104,23 @@ html,body{
 .tool-btn:hover{background:rgba(143,196,255,.22);box-shadow:0 0 18px rgba(143,196,255,.30);}
 .tool-btn:disabled{opacity:.5;cursor:not-allowed;}
 
+/* 手势摄像头画中画 + 骨架/状态 */
+.gesture-box{
+  position:fixed;right:16px;bottom:96px;z-index:30;display:none;
+  flex-direction:column;align-items:center;gap:8px;
+}
+.gesture-box.show{display:flex;}
+.gp-wrap{position:relative;width:150px;height:110;border-radius:12px;overflow:hidden;
+  border:1px solid rgba(143,196,255,.4);background:#000;}
+#input_video,#gpCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
+#gpCanvas{pointer-events:none;}
+#gestureLabel{font-size:12px;color:var(--pink-soft);letter-spacing:1px;text-align:center;max-width:170px;}
+#gestureLabel.st-idle{color:#9a8aa0;}
+#gestureLabel.st-looking{color:#bcd6ff;}
+#gestureLabel.st-handed{color:#8ff0c0;}
+#gestureLabel.st-grab{color:#ffd26a;font-weight:700;}
+#gestureLabel.st-err{color:#ff9aa8;}
+
 /* 右上角悬浮：主题切换 / 静音 */
 .top-right{
   position:fixed;top:16px;right:16px;z-index:30;display:flex;gap:8px;
@@ -2131,18 +2148,24 @@ html,body{
    六、拍立得照片（悬浮树前上方）
 ================================================================== */
 .polaroid{
-  position:fixed;left:50%;top:13%;z-index:25;transform:translateX(-50%) rotate(-4deg);
-  background:#fff;padding:10px 10px 32px;border-radius:6px;
-  box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 30px rgba(143,196,255,.22);
-  display:none;max-width:230px;cursor:pointer;
+  position:fixed;left:16px;bottom:104px;z-index:25;transform:rotate(-4deg);
+  background:#fff;padding:8px 8px 26px;border-radius:6px;
+  box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 24px rgba(143,196,255,.2);
+  display:none;width:120px;cursor:pointer;
+  transition:all .45s cubic-bezier(.2,1.2,.4,1);
 }
-.polaroid.show{display:block;animation:pop .5s cubic-bezier(.2,1.4,.4,1);}
-.polaroid img{display:block;width:100%;max-height:42vh;object-fit:cover;object-position:center top;border-radius:3px;}
+.polaroid.show{display:block;}
+.polaroid img{display:block;width:100%;max-height:15vh;object-fit:cover;object-position:center top;border-radius:3px;}
 .polaroid .cap{
-  position:absolute;left:0;right:0;bottom:10px;text-align:center;
-  font-family:"STKaiti","KaiTi",serif;color:#7a4a5e;font-size:15px;
+  position:absolute;left:0;right:0;bottom:7px;text-align:center;
+  font-family:"STKaiti","KaiTi",serif;color:#7a4a5e;font-size:12px;
 }
-@keyframes pop{from{transform:translateX(-50%) rotate(-4deg) scale(.7);opacity:0;}}
+/* 点击放大到中央：触发照片→名字→烟花联动，结束后自动缩回角落 */
+.polaroid.enlarged{
+  left:50%;margin-left:-115px;bottom:auto;top:13%;width:230px;transform:rotate(-4deg);
+}
+.polaroid.enlarged img{max-height:42vh;}
+.polaroid.enlarged .cap{font-size:15px;}
 
 /* 错误提示 */
 #fatal{
@@ -2289,7 +2312,8 @@ html,body{
   .sig{top:8%;right:6%;}
   .toolbar{bottom:14px;gap:8px;}
   .tool-btn{padding:8px 12px;font-size:12px;}
-  .polaroid{max-width:46vw;top:11%;}
+  .polaroid{width:108px;bottom:96px;left:12px;}
+  .polaroid.enlarged{width:70vw;max-width:230px;top:10%;left:15%;margin-left:0;}
   .letter-card{padding:22px 18px;}
   .album-nav.prev{left:2px;}
   .album-nav.next{right:2px;}
@@ -2348,8 +2372,19 @@ html,body{
   <!-- 底部工具栏：上传照片 / 生成分享海报 -->
   <div class="toolbar">
     <button class="tool-btn" id="btnPhoto">📷 上传照片</button>
+    <button class="tool-btn" id="btnGesture">✋ 开启手势</button>
+    <button class="tool-btn" id="btnSpread">🔀 散开</button>
     <button class="tool-btn" id="btnLetter">💌 来信</button>
     <button class="tool-btn" id="btnAlbum">🎁 相册</button>
+  </div>
+
+  <!-- 手势摄像头画中画：video 预览 + 骨架连线 + 状态文字 -->
+  <div class="gesture-box" id="gestureBox">
+    <div class="gp-wrap">
+      <video id="input_video" autoplay playsinline muted></video>
+      <canvas id="gpCanvas" width="150" height="110"></canvas>
+    </div>
+    <div id="gestureLabel" class="st-idle">等待开启手势</div>
   </div>
 
   <!-- 右上角：主题切换 / 静音 -->
@@ -2763,6 +2798,7 @@ html,body{
     "uniform vec3 uGold; uniform vec3 uPink; uniform vec3 uCyan; uniform vec3 uWhite;",
     "uniform vec3 uRibbon; uniform vec3 uHeart;",
     "varying vec3 vColor;",
+    "varying vec3 vEdge;",
     "varying float vAlpha;",
     "void main(){",
     "  vec3 p = mix(position, aSpread, uSpread);",
@@ -2784,6 +2820,8 @@ html,body{
     "  else if(aType < 3.5){ baseCol = aSide<0.0 ? uWhite : uHeart; }",
     "  else { baseCol = uWhite; }",
     "  vColor = baseCol;",
+    "  // 水晶边缘高光：主体色向主题亮白提亮，供片元边缘菲涅尔环使用",
+    "  vEdge = mix(baseCol, uWhite, 0.5);",
     "  // 丝带光流：亮带沿螺旋攀升",
     "  if(aType > 1.5 && aType < 2.5){",
     "    float flow = fract(aPhase - uTime*0.22);",
@@ -2797,13 +2835,19 @@ html,body{
   var FRAG = [
     "precision mediump float;",
     "varying vec3 vColor;",
+    "varying vec3 vEdge;",
     "varying float vAlpha;",
     "void main(){",
     "  vec2 q = gl_PointCoord*2.0-1.0;",
     "  float r2 = dot(q,q);",
     "  if(r2>1.0) discard;",
+    "  float r = sqrt(r2);",
     "  float a = exp(-r2*6.0)*vAlpha;",
-    "  gl_FragColor = vec4(vColor*0.75*a, a);",
+    "  // 水晶菲涅尔边缘光：精灵外圈亮环，主体向高光色过渡；强度受限，避免过曝成白团",
+    "  float edge = smoothstep(0.55,0.95,r);",
+    "  vec3 col = mix(vColor, vEdge, edge*0.55);",
+    "  col += vEdge * edge * 0.30 * vAlpha;",
+    "  gl_FragColor = vec4(col*0.75*a, a);",
     "}"
   ].join("\n");
 
@@ -4022,9 +4066,15 @@ html,body{
     reader.readAsDataURL(file);
   });
 
-  // 点击拍立得 → 触发「照片 → 名字 → 烟花」联动
+  // 点击拍立得 → 放大中央并触发「照片 → 名字 → 烟花」联动，动画结束后缩回角落
+  var polaroidTimer = null;
   polaroid.addEventListener("click", function () {
     triggerFirework();
+    polaroid.classList.add("enlarged");
+    if (polaroidTimer) clearTimeout(polaroidTimer);
+    polaroidTimer = setTimeout(function () {
+      polaroid.classList.remove("enlarged");
+    }, 3600);
   });
 
   // ==========================================================================
@@ -4254,6 +4304,192 @@ html,body{
   document.getElementById("albumNext").addEventListener("click", function () {
     albumIdx = (albumIdx + 1) % WISH_CARDS.length; renderAlbum();
   });
+
+  // ==========================================================================
+  // 模块 6.7：手势识别（按需加载 MediaPipe）+ 触摸兜底
+  // ==========================================================================
+  var btnGesture = document.getElementById("btnGesture");
+  var btnSpread = document.getElementById("btnSpread");
+  var gestureBox = document.getElementById("gestureBox");
+  var videoEl = document.getElementById("input_video");
+  var gpCanvas = document.getElementById("gpCanvas");
+  var gpCtx = gpCanvas.getContext("2d");
+  var gestureLabel = document.getElementById("gestureLabel");
+
+  var handLandmarker = null;
+  var handStream = null;
+  var gestureRunning = false;
+  var gestureBusy = false;
+  var lastVideoTime = -1;
+  var CONSISTENT_FRAMES = 6;
+  var pendingGesture = null, pendingCount = 0;
+
+  var HAND_CONNECTIONS = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16],
+    [13,17],[17,18],[18,19],[19,20],[17,0]
+  ];
+
+  function setGStatus(text, cls) {
+    gestureLabel.textContent = text;
+    gestureLabel.className = cls || "st-idle";
+  }
+  function lmDist(lm, a, b) {
+    var dx = lm[a][0]-lm[b][0], dy = lm[a][1]-lm[b][1], dz = (lm[a][2]||0)-(lm[b][2]||0);
+    return Math.sqrt(dx*dx+dy*dy+dz*dz);
+  }
+  function fingerExtended(lm, tip, pip, wrist) {
+    return lmDist(lm, tip, wrist) > lmDist(lm, pip, wrist) * 1.15;
+  }
+  function classifyGesture(lm) {
+    if (!lm || lm.length < 21) return { g: "none", pinchD: 99 };
+    var handScale = lmDist(lm, 0, 9);
+    var fingers = [[8,6],[12,10],[16,14],[20,18]];
+    var extended = 0;
+    for (var i = 0; i < fingers.length; i++) {
+      if (fingerExtended(lm, fingers[i][0], fingers[i][1], 0)) extended++;
+    }
+    var pinchD = handScale > 0 ? lmDist(lm, 4, 8) / handScale : 99;
+    if (pinchD < 0.50 && extended <= 1) return { g: "heart", pinchD: pinchD };
+    if (pinchD < 0.35) return { g: "pinch", pinchD: pinchD };
+    if (extended >= 3) return { g: "open", pinchD: pinchD };
+    if (extended <= 1) return { g: "fist", pinchD: pinchD };
+    return { g: "none", pinchD: pinchD };
+  }
+
+  function drawSkeleton(lm) {
+    gpCtx.clearRect(0, 0, gpCanvas.width, gpCanvas.height);
+    if (!lm) return;
+    var W = gpCanvas.width, H = gpCanvas.height;
+    function pt(i) { var p = lm[i]; return [(1 - p[0]) * W, p[1] * H]; }
+    gpCtx.strokeStyle = "rgba(143,240,192,.85)"; gpCtx.lineWidth = 1.5;
+    HAND_CONNECTIONS.forEach(function (c) {
+      var a = pt(c[0]), b = pt(c[1]);
+      gpCtx.beginPath(); gpCtx.moveTo(a[0], a[1]); gpCtx.lineTo(b[0], b[1]); gpCtx.stroke();
+    });
+    gpCtx.fillStyle = "#ffe9d6";
+    for (var i = 0; i < 21; i++) {
+      var q = pt(i); gpCtx.beginPath(); gpCtx.arc(q[0], q[1], 2.5, 0, Math.PI * 2); gpCtx.fill();
+    }
+  }
+
+  function applyGesture(g) {
+    if (g === "fist") targetSpread = 0;
+    else if (g === "open") targetSpread = 1;
+    else if (g === "pinch") triggerFirework();
+    else if (g === "heart") triggerHeartRain();
+  }
+
+  // Promise 超时：CDN 挂起/被拦时主动 reject，避免按钮一直卡住无提示
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, reject) {
+      setTimeout(function () { reject(new Error("模型加载超时")); }, ms);
+    })]);
+  }
+
+  async function loadHandLandmarker() {
+    var vision = await withTimeout(import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"), 8000);
+    var fileset = await vision.FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+    handLandmarker = await withTimeout(vision.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "CPU"
+      },
+      runningMode: "VIDEO", numHands: 1
+    }), 10000);
+  }
+
+  async function startGesture() {
+    if (gestureRunning || gestureBusy) return;
+    gestureBusy = true;
+    btnGesture.disabled = true;
+    setGStatus("正在加载模型…", "st-looking");
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("当前浏览器不支持摄像头调用");
+      }
+      await loadHandLandmarker();
+      handStream = await withTimeout(navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: 640, height: 480 }, audio: false
+      }), 8000);
+      videoEl.srcObject = handStream;
+      await new Promise(function (resolve, reject) {
+        if (videoEl.readyState >= 1) { resolve(); return; }
+        videoEl.onloadedmetadata = function () { resolve(); };
+        videoEl.onerror = function () { reject(new Error("video 加载失败")); };
+      });
+      await videoEl.play();
+      gestureRunning = true;
+      gestureBox.classList.add("show");
+      btnGesture.classList.add("on");
+      btnGesture.textContent = "✋ 手势开启中";
+      setGStatus("寻找手部…", "st-looking");
+      gestureBusy = false;
+      loopHand();
+    } catch (err) {
+      gestureBusy = false;
+      handLandmarker = null;
+      if (handStream) { handStream.getTracks().forEach(function (t) { t.stop(); }); handStream = null; }
+      setGStatus("手势不可用，已启用触摸兜底", "st-err");
+      btnGesture.disabled = false;
+      btnGesture.textContent = "✋ 开启手势";
+      toast("手势识别不可用：" + (err && err.message ? err.message : "请用触摸操作"));
+    }
+  }
+
+  function loopHand() {
+    if (!gestureRunning) return;
+    if (videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
+      lastVideoTime = videoEl.currentTime;
+      var res = null;
+      try { res = handLandmarker.detectForVideo(videoEl, performance.now()); } catch (e) { res = null; }
+      var lm = res && res.landmarks && res.landmarks[0];
+      drawSkeleton(lm || null);
+      var cl = classifyGesture(lm);
+      var g = cl.g;
+      if (g === pendingGesture) { pendingCount++; } else { pendingGesture = g; pendingCount = 1; }
+      if (pendingCount >= CONSISTENT_FRAMES) {
+        applyGesture(g);
+        if (g === "none") setGStatus("未检测到手", "st-looking");
+        else if (g === "pinch") setGStatus("捏合距离 " + cl.pinchD.toFixed(2) + " · 烟花", "st-grab");
+        else if (g === "heart") setGStatus("💗 比心 · 爱心雨", "st-handed");
+        else if (g === "fist") setGStatus("✊ 握拳 · 聚合", "st-handed");
+        else if (g === "open") setGStatus("🖐 张开 · 散开", "st-handed");
+      }
+    }
+    requestAnimationFrame(loopHand);
+  }
+
+  function stopGesture() {
+    gestureRunning = false; gestureBusy = false;
+    if (handStream) handStream.getTracks().forEach(function (t) { t.stop(); });
+    if (handLandmarker) handLandmarker.close();
+    handLandmarker = null; handStream = null;
+    gestureBox.classList.remove("show");
+    btnGesture.classList.remove("on");
+    btnGesture.disabled = false;
+    btnGesture.textContent = "✋ 开启手势";
+    setGStatus("等待开启手势", "st-idle");
+  }
+
+  btnGesture.addEventListener("click", function () { gestureRunning ? stopGesture() : startGesture(); });
+
+  // ---- 触摸兜底：聚合 / 散开按钮 ----
+  function refreshSpreadBtn() { btnSpread.textContent = targetSpread > 0.5 ? "🔀 聚合" : "🔀 散开"; }
+  btnSpread.addEventListener("click", function () {
+    targetSpread = targetSpread > 0.5 ? 0 : 1;
+    refreshSpreadBtn();
+  });
+  refreshSpreadBtn();
+
+  // ---- 触摸兜底：双击画面触发放烟花（拆封解锁后可用）----
+  canvas.addEventListener("dblclick", function () { if (entered) triggerFirework(); });
+
+  window.addEventListener("pagehide", stopGesture);
 
   // 委托关闭：遮罩 / ✕ 按钮
   document.querySelectorAll("[data-close]").forEach(function (el) {
