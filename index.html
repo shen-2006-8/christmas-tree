@@ -2441,6 +2441,7 @@ html,body{
   var COUNT_STAR = highEnd ? 2500 : 1200;     // 背景星空
   var COUNT_GROUND = highEnd ? 1500 : 700;    // 底部水平反光粒子场
   var GALAXY_COUNT = highEnd ? 2600 : 1200;   // 仙女座银河螺旋背景盘
+  var AURORA_OCT = highEnd ? 4 : 3;           // 极光 fbm 噪声阶数（低端机降一阶）
 
   // 场景尺寸（Three 单位）
   var HEIGHT = 5.6;
@@ -2521,16 +2522,62 @@ html,body{
   var fly = 0;
   var flyTarget = 0;
 
-  // ---- 后期：Bloom 泛光 ----
-  var composer = new THREE.EffectComposer(renderer);
+  // ---- HDR 能力探测：WebGL2 + 浮点颜色缓冲（任一环节失败立即回退 RGBA8，绝不为 HDR 黑屏）----
+  var glCtx = renderer.getContext();
+  var isWebGL2 = false;
+  var useHDR = false;
+  try {
+    isWebGL2 = (typeof WebGL2RenderingContext !== 'undefined') && (glCtx instanceof WebGL2RenderingContext);
+    var hdrExt = isWebGL2 ? glCtx.getExtension('EXT_color_buffer_float') : null;
+    useHDR = !!hdrExt;
+  } catch (he) { useHDR = false; }
+
+  // ---- 后期：Bloom 泛光（HDR 缓冲优先，缓冲创建异常一律回退默认 RGBA8）----
+  var composerRT = null;
+  if (useHDR) {
+    try {
+      composerRT = new THREE.WebGLRenderTarget(
+        Math.floor(window.innerWidth * dpr), Math.floor(window.innerHeight * dpr),
+        {
+          type: THREE.HalfFloatType, format: THREE.RGBAFormat,
+          minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter
+        }
+      );
+    } catch (rtErr) { composerRT = null; useHDR = false; }
+  }
+  var composer = new THREE.EffectComposer(renderer, composerRT || undefined);
+  composer._pixelRatio = renderer.getPixelRatio();
   composer.addPass(new THREE.RenderPass(scene, camera));
+  // Bloom 参数按机型分级：高端完整辉光，低端收窄强度/半径并略抬阈值
+  var bloomStrength = highEnd ? 0.60 : 0.35;
+  var bloomRadius = highEnd ? 0.55 : 0.40;
+  var bloomThreshold = highEnd ? 0.62 : 0.65;
   var bloom = new THREE.UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.6,    // strength 泛光强度
-    0.55,   // radius 扩散半径
-    0.62    // threshold 亮度提取阈值
+    bloomStrength, bloomRadius, bloomThreshold
   );
   composer.addPass(bloom);
+
+  // ---- 运行期防崩：低帧率自动降级 Bloom；WebGL context 丢失不卡死 ----
+  var glLost = false;
+  var fpsLowFrames = 0;
+  var bloomLevel = highEnd ? 2 : 1; // 2 完整 / 1 降强度 / 0 关闭
+  function applyBloomLevel() {
+    bloom.enabled = bloomLevel > 0;
+    bloom.strength = bloomLevel === 1 ? Math.min(bloomStrength, 0.30) : bloomStrength;
+  }
+  applyBloomLevel();
+  canvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault();
+    glLost = true;
+    var f = document.getElementById('fatal');
+    if (f) f.textContent = '图形环境暂时丢失，正在自动恢复…';
+  });
+  canvas.addEventListener('webglcontextrestored', function () {
+    glLost = false;
+    // 上下文恢复后刷新重建，避免状态不一致导致黑屏
+    window.location.reload();
+  });
 
   // ==========================================================================
   // 模块 2：粒子数据生成（分层裙边 / 中轴光柱 / 螺旋丝带 / 树顶爱心 / 星空）
@@ -3120,22 +3167,43 @@ html,body{
   ].join("\n");
   var AURORA_FRAG = [
     "precision mediump float;",
-    "uniform float uTime;",
-    "uniform vec3 uC1; uniform vec3 uC2;",
+    "uniform float uTime; uniform float uOct;",
+    "uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;",
     "varying vec2 vUv;",
+    "// 二维 hash -> value noise -> fbm 分形噪声（多层幕布流动感来源）",
+    "float hash21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }",
+    "float vnoise(vec2 p){",
+    "  vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);",
+    "  float a=hash21(i), b=hash21(i+vec2(1.0,0.0)), c=hash21(i+vec2(0.0,1.0)), d=hash21(i+vec2(1.0,1.0));",
+    "  return mix(mix(a,b,u.x),mix(c,d,u.x),u.y);",
+    "}",
+    "float fbm(vec2 p){",
+    "  float v=0.0, a=0.5;",
+    "  for(int i=0;i<4;i++){ if(float(i)>=uOct) break; v+=a*vnoise(p); p*=2.02; a*=0.5; }",
+    "  return v;",
+    "}",
     "void main(){",
-    "  float u = vUv.x;",
-    "  // 多条正弦叠加出极光褶皱，随时间缓慢漂移",
-    "  float w = sin(u*6.2831*2.0 + uTime*0.35)*0.12",
-    "          + sin(u*6.2831*5.0 - uTime*0.22)*0.06;",
-    "  float band = vUv.y + w;",
-    "  // 上下边缘柔和衰减",
-    "  float edge = smoothstep(0.0,0.35,vUv.y)*smoothstep(1.0,0.55,vUv.y);",
-    "  // 褶皱明暗呼吸",
-    "  float fold = 0.5 + 0.5*sin(u*6.2831*3.0 + uTime*0.3);",
-    "  vec3 col = mix(uC1,uC2,vUv.y);",
-    "  float a = edge * (0.22 + 0.45*fold) * 0.55;",
-    "  gl_FragColor = vec4(col*a, a);",
+    "  vec2 uv=vUv;",
+    "  float t=uTime*0.12;",
+    "  float acc=0.0; vec3 col=vec3(0.0);",
+    "  // 三条高度错开的极光 curtain，各自被 fbm 噪声拉扯成下垂光带",
+    "  for(int k=0;k<3;k++){",
+    "    float fk=float(k);",
+    "    float baseY=0.18+fk*0.20;",
+    "    float n=fbm(vec2(uv.x*2.0+fk*7.0, baseY-t*(0.6+fk*0.2)));",
+    "    float curtain=baseY+(n-0.5)*0.35;",
+    "    float h=uv.y-curtain;",
+    "    float band=smoothstep(0.34,0.0,abs(h));",
+    "    float flow=0.5+0.5*sin(uv.x*6.2831*(1.0+fk*0.5)+t*3.0+fk*2.0);",
+    "    float a=band*(0.35+0.42*flow);",
+    "    vec3 c=mix(uC1,uC2,clamp(uv.y*1.4,0.0,1.0));",
+    "    c=mix(c,uC3,smoothstep(0.6,1.0,uv.y)*0.6);",
+    "    acc+=a; col+=c*a;",
+    "  }",
+    "  // 上下边缘柔和衰减，避免硬边",
+    "  float edge=smoothstep(0.0,0.18,uv.y)*smoothstep(1.0,0.50,uv.y);",
+    "  col*=edge; acc*=edge;",
+    "  gl_FragColor=vec4(col*acc, min(acc,0.90));",
     "}"
   ].join("\n");
 
@@ -3144,12 +3212,14 @@ html,body{
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: { value: 0 },
+      uOct: { value: AURORA_OCT },
       uC1: { value: new THREE.Vector3(0.45, 0.95, 0.78) },
-      uC2: { value: new THREE.Vector3(0.56, 0.77, 1.0) }
+      uC2: { value: new THREE.Vector3(0.56, 0.77, 1.0) },
+      uC3: { value: new THREE.Vector3(0.86, 0.62, 0.95) }
     }
   });
-  var aurora = new THREE.Mesh(new THREE.PlaneGeometry(22, 7), auroraMat);
-  aurora.position.set(0, 5.4, -8);
+  var aurora = new THREE.Mesh(new THREE.PlaneGeometry(22, 9), auroraMat);
+  aurora.position.set(0, 4.4, -8);
   scene.add(aurora);
 
   // —— 地面倒影：镜面渐变平面（径向衰减的冷/粉反光），叠加镜像树虚影 ——
@@ -3858,9 +3928,13 @@ html,body{
 
   function animate() {
     requestAnimationFrame(animate);
+    if (glLost) return; // WebGL 上下文丢失：停止渲染，等待恢复/刷新
     var t = clock.getElapsedTime();
     var dt = Math.min(0.05, t - lastT);
     lastT = t;
+    // 持续低帧率时逐级降低 Bloom（降强度 → 关闭），优先保证不卡死
+    if (dt >= 0.045) { fpsLowFrames++; } else { fpsLowFrames = Math.max(0, fpsLowFrames - 1); }
+    if (fpsLowFrames > 60 && bloomLevel > 0) { bloomLevel--; applyBloomLevel(); fpsLowFrames = 0; }
 
     // 阻尼缓动：粒子像水一样丝滑流动，拒绝生硬跳变
     currentSpread += (targetSpread - currentSpread) * 0.06;
