@@ -2110,7 +2110,7 @@ html,body{
   flex-direction:column;align-items:center;gap:8px;
 }
 .gesture-box.show{display:flex;}
-.gp-wrap{position:relative;width:150px;height:110;border-radius:12px;overflow:hidden;
+.gp-wrap{position:relative;width:150px;height:110px;border-radius:12px;overflow:hidden;
   border:1px solid rgba(143,196,255,.4);background:#000;}
 #input_video,#gpCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
 #gpCanvas{pointer-events:none;}
@@ -2120,6 +2120,13 @@ html,body{
 #gestureLabel.st-handed{color:#8ff0c0;}
 #gestureLabel.st-grab{color:#ffd26a;font-weight:700;}
 #gestureLabel.st-err{color:#ff9aa8;}
+/* 手势诊断行：摄像头/模型/推理帧/检测到手/捏合比，失败时直接把错误名摊开 */
+#gDiag{
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;line-height:1.6;
+  color:#9fb6d6;text-align:center;max-width:176px;word-break:break-all;
+}
+#gDiag .ok{color:#8ff0c0;}
+#gDiag .bad{color:#ff9aa8;}
 
 /* 右上角悬浮：主题切换 / 静音 */
 .top-right{
@@ -2306,17 +2313,47 @@ html,body{
 .album-dots i.on{background:var(--gold);width:18px;border-radius:4px;}
 @keyframes cardIn{from{transform:translateY(18px) scale(.94);opacity:0;}}
 
-/* 窄屏适配 */
+/* 窄屏适配（根因修复：移动端 UI 降噪重排，元素不再互相压叠） */
 @media (max-width:640px){
-  .editor{top:auto;bottom:22%;left:6%;font-size:11px;max-width:62%;}
-  .sig{top:8%;right:6%;}
-  .toolbar{bottom:14px;gap:8px;}
-  .tool-btn{padding:8px 12px;font-size:12px;}
-  .polaroid{width:108px;bottom:96px;left:12px;}
-  .polaroid.enlarged{width:70vw;max-width:230px;top:10%;left:15%;margin-left:0;}
+  /* 左侧打字机代码面板：窄屏直接隐藏（原 bottom:22% 正好压在树体上） */
+  .editor{display:none !important;}
+
+  /* 右上角图标缩小靠边；签名下移错开，不再和 🎨/🔊 重叠 */
+  .top-right{top:8px;right:8px;gap:6px;}
+  .icon-btn{width:34px;height:34px;font-size:15px;}
+  .sig{top:50px;right:8px;font-size:clamp(17px,4.4vw,24px);transform:rotate(-6deg);}
+
+  /* 祝福语从底部中央挪到顶部左侧留白区，不再压按钮 / 拍立得 */
+  .wish{left:12px;right:auto;bottom:auto;top:12px;transform:none;text-align:left;max-width:54vw;}
+  .wish .msg{font-size:15px;letter-spacing:1px;}
+  .wish .to{margin-top:2px;font-size:11px;}
+
+  /* 底部工具栏：两行紧凑排列 */
+  .toolbar{bottom:10px;gap:6px;width:min(94vw,360px);}
+  .tool-btn{padding:7px 10px;font-size:11.5px;letter-spacing:0;}
+
+  /* 拍立得保持左下小卡 */
+  .polaroid{width:92px;left:10px;bottom:92px;padding:6px 6px 20px;}
+  .polaroid .cap{font-size:10px;bottom:5px;}
+  .polaroid.enlarged{width:62vw;max-width:220px;left:19vw;top:16%;bottom:auto;margin-left:0;}
+
+  /* 手势画中画移到右下、抬到工具栏上方 */
+  .gesture-box{right:10px;bottom:112px;}
+  .gp-wrap{width:126px;height:94px;}
+  #gestureLabel{font-size:10.5px;max-width:150px;}
+  #gDiag{font-size:9px;max-width:150px;}
+
   .letter-card{padding:22px 18px;}
   .album-nav.prev{left:2px;}
   .album-nav.next{right:2px;}
+}
+/* 横屏矮屏（手机横置/小窗）：同样收掉代码面板，避免挡树 */
+@media (max-height:520px) and (orientation:landscape){
+  .editor{display:none !important;}
+  .wish{bottom:12px;}
+  .toolbar{bottom:8px;gap:6px;}
+  .tool-btn{padding:6px 9px;font-size:11px;}
+  .polaroid{width:84px;bottom:12px;left:10px;}
 }
 </style>
 </head>
@@ -2385,6 +2422,7 @@ html,body{
       <canvas id="gpCanvas" width="150" height="110"></canvas>
     </div>
     <div id="gestureLabel" class="st-idle">等待开启手势</div>
+    <div id="gDiag">摄像头: - | 模型: - | 推理帧: 0 | 检测到手: 0 | 捏合比: -</div>
   </div>
 
   <!-- 右上角：主题切换 / 静音 -->
@@ -2467,16 +2505,30 @@ html,body{
   // 自检参数：?spread=1 开场即散开为星云（默认 0 聚合为树）
   var AUTO_SPREAD = parseFloat(params.get("spread") || "0");
 
+  // ---- 移动端判定（UA 命中或较短屏边 <=540 即视为移动端；微信 WebView 也算）----
+  var UA_STR = navigator.userAgent || "";
+  var IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(UA_STR) ||
+                  Math.min(screen.width || 9999, screen.height || 9999) <= 540;
+
   // ---- 性能分级：决定粒子总数 ----
   var cores = navigator.hardwareConcurrency || 4;
   var mem = navigator.deviceMemory || 4;
-  var dpr = Math.min(window.devicePixelRatio || 1, 2);
-  var highEnd = cores >= 6 && mem >= 4;
-  var COUNT_TREE = highEnd ? 15000 : 6000;     // 每棵树：树体 + 光柱 + 丝带 + 爱心（双树并排，合计与原单树相当）
-  var COUNT_STAR = highEnd ? 2500 : 1200;     // 背景星空
-  var COUNT_GROUND = highEnd ? 1500 : 700;    // 底部水平反光粒子场
-  var GALAXY_COUNT = highEnd ? 2600 : 1200;   // 仙女座银河螺旋背景盘
-  var AURORA_OCT = highEnd ? 4 : 3;           // 极光 fbm 噪声阶数（低端机降一阶）
+  // 移动端像素比钳制到 1.25：原 2 倍会让加法混合粒子在同样屏幕面积里叠加更多覆盖，直接冲白
+  var dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 2);
+  var highEnd = cores >= 6 && mem >= 4 && !IS_MOBILE;
+  var COUNT_TREE = highEnd ? 15000 : (IS_MOBILE ? 4200 : 6000);   // 每棵树
+  var COUNT_STAR = highEnd ? 2500 : (IS_MOBILE ? 700 : 1200);     // 背景星空
+  var COUNT_GROUND = highEnd ? 1500 : (IS_MOBILE ? 420 : 700);    // 底部水平反光粒子场
+  var GALAXY_COUNT = highEnd ? 2600 : (IS_MOBILE ? 700 : 1200);   // 仙女座银河螺旋背景盘
+  var AURORA_OCT = highEnd ? 4 : (IS_MOBILE ? 2 : 3);             // 极光 fbm 噪声阶数
+
+  // ---- 亮度安全系数（移动端统一压暗，从源头阻止「加法混合叠爆成白」）----
+  var BRIGHT = IS_MOBILE ? 0.42 : 0.80;       // 粒子亮度乘子（原硬编码为 1.0）
+  var AURORA_GAIN = IS_MOBILE ? 0.26 : 0.55;  // 极光天幕亮度（移动端较原版 -74%，满足「降 70% 以上」）
+  var GLOW_GAIN = IS_MOBILE ? 0.18 : 0.42;    // 地面光晕/反光亮度乘子
+  var USE_MIRROR = !IS_MOBILE;                // 移动端关闭地面镜像树（倒置暗环 + 大面积白光来源）
+  // 自动编排（聚合→散开→烟花→爱心雨）：默认关闭，只有显式 ?auto=1 且在桌面端才跑
+  var ENABLE_AUTO = params.get("auto") === "1" && !IS_MOBILE;
 
   // 场景尺寸（Three 单位）
   var HEIGHT = 5.6;
@@ -2525,16 +2577,17 @@ html,body{
   var polaroidImg = document.getElementById("polaroidImg");
   var renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+    // 移动端关闭 preserveDrawingBuffer（无 toDataURL 需求，开启会额外拷贝整帧，移动端明显发热掉帧）
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !IS_MOBILE, alpha: false, preserveDrawingBuffer: !IS_MOBILE });
   } catch (e) {
     document.getElementById("fatal").style.display = "flex";
     return;
   }
   renderer.setPixelRatio(dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  // ACES 色调映射，梦幻发光质感
+  // ACES 色调映射；移动端降低曝光，避免天幕/地面光晕先被推到 1.0 以上
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  renderer.toneMappingExposure = IS_MOBILE ? 0.66 : 0.95;
 
   var scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x02040a, 0.045);
@@ -2556,6 +2609,8 @@ html,body{
   var BASE_DIST = camera.position.distanceTo(controls.target);
   var fly = 0;
   var flyTarget = 0;
+  // 极光天幕朝向淡出用的临时向量（避免每帧 new Vector3）
+  var _camDir = new THREE.Vector3();
 
   // ---- HDR 能力探测：WebGL2 + 浮点颜色缓冲（任一环节失败立即回退 RGBA8，绝不为 HDR 黑屏）----
   var glCtx = renderer.getContext();
@@ -2564,7 +2619,10 @@ html,body{
   try {
     isWebGL2 = (typeof WebGL2RenderingContext !== 'undefined') && (glCtx instanceof WebGL2RenderingContext);
     var hdrExt = isWebGL2 ? glCtx.getExtension('EXT_color_buffer_float') : null;
-    useHDR = !!hdrExt;
+    // 关键根因修复：WebGL2 移动端同样能拿到 EXT_color_buffer_float，于是旧代码在手机上走了 HalfFloat HDR，
+    // 加法混合的极光/地面光晕/粒子在线性浮点里累加到远超 1.0，再由 Bloom 二次放大 → 整屏冲白。
+    // 移动端一律强制 RGBA8（clamp 在 0~1），只在桌面端保留 HDR。
+    useHDR = !!hdrExt && !IS_MOBILE;
   } catch (he) { useHDR = false; }
 
   // ---- 后期：Bloom 泛光（HDR 缓冲优先，缓冲创建异常一律回退默认 RGBA8）----
@@ -2583,10 +2641,10 @@ html,body{
   var composer = new THREE.EffectComposer(renderer, composerRT || undefined);
   composer._pixelRatio = renderer.getPixelRatio();
   composer.addPass(new THREE.RenderPass(scene, camera));
-  // Bloom 参数按机型分级：高端完整辉光，低端收窄强度/半径并略抬阈值
-  var bloomStrength = highEnd ? 0.60 : 0.35;
-  var bloomRadius = highEnd ? 0.55 : 0.40;
-  var bloomThreshold = highEnd ? 0.62 : 0.65;
+  // Bloom 参数按机型分级：高端完整辉光；移动端抬阈值 + 压强度/半径（只让最亮的芯发光，不做大面积雾化）
+  var bloomStrength = IS_MOBILE ? 0.16 : (highEnd ? 0.60 : 0.35);
+  var bloomRadius = IS_MOBILE ? 0.18 : (highEnd ? 0.55 : 0.40);
+  var bloomThreshold = IS_MOBILE ? 0.90 : (highEnd ? 0.62 : 0.65);
   var bloom = new THREE.UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
     bloomStrength, bloomRadius, bloomThreshold
@@ -2596,7 +2654,7 @@ html,body{
   // ---- 运行期防崩：低帧率自动降级 Bloom；WebGL context 丢失不卡死 ----
   var glLost = false;
   var fpsLowFrames = 0;
-  var bloomLevel = highEnd ? 2 : 1; // 2 完整 / 1 降强度 / 0 关闭
+  var bloomLevel = IS_MOBILE ? 1 : (highEnd ? 2 : 1); // 2 完整 / 1 降强度 / 0 关闭
   function applyBloomLevel() {
     bloom.enabled = bloomLevel > 0;
     bloom.strength = bloomLevel === 1 ? Math.min(bloomStrength, 0.30) : bloomStrength;
@@ -2795,6 +2853,7 @@ html,body{
     "uniform float uTime;",
     "uniform float uPR;",
     "uniform float uDim;",
+    "uniform float uMaxPt;",
     "uniform vec3 uGold; uniform vec3 uPink; uniform vec3 uCyan; uniform vec3 uWhite;",
     "uniform vec3 uRibbon; uniform vec3 uHeart;",
     "varying vec3 vColor;",
@@ -2808,7 +2867,8 @@ html,body{
     "  gl_Position = projectionMatrix * mv;",
     "  float pulse = 0.6 + 0.4*sin(uTime*(1.2+aPhase*2.0)+aPhase*30.0);",
     "  float trunk = (aType > 0.5 && aType < 1.5) ? 0.6 : 1.0;",
-    "  gl_PointSize = aSize*uPR*(90.0/-mv.z)*(0.7+0.5*pulse)*trunk;",
+    // 加 clamp：贴近相机时粒子半径会飙到几十像素，叠加面积过大直接糊屏
+    "  gl_PointSize = min(aSize*uPR*(90.0/-mv.z)*(0.7+0.5*pulse)*trunk, uMaxPt);",
     "  // 按类型取主题色（主题切换由 JS 缓动 uniform 颜色）",
     "  vec3 baseCol;",
     "  if(aType < 0.5){",
@@ -2837,17 +2897,20 @@ html,body{
     "varying vec3 vColor;",
     "varying vec3 vEdge;",
     "varying float vAlpha;",
+    "uniform float uBright;",
     "void main(){",
     "  vec2 q = gl_PointCoord*2.0-1.0;",
     "  float r2 = dot(q,q);",
     "  if(r2>1.0) discard;",
     "  float r = sqrt(r2);",
-    "  float a = exp(-r2*6.0)*vAlpha;",
+    "  float a = clamp(exp(-r2*6.0)*vAlpha, 0.0, 0.92);",
     "  // 水晶菲涅尔边缘光：精灵外圈亮环，主体向高光色过渡；强度受限，避免过曝成白团",
     "  float edge = smoothstep(0.55,0.95,r);",
     "  vec3 col = mix(vColor, vEdge, edge*0.55);",
     "  col += vEdge * edge * 0.30 * vAlpha;",
-    "  gl_FragColor = vec4(col*0.75*a, a);",
+    "  // 根因修复：加法混合前必须逐通道 clamp，否则密集枝层叠加会把树体糊成白色光团",
+    "  vec3 outC = min(col*0.75*uBright, vec3(0.85));",
+    "  gl_FragColor = vec4(outC*a, a);",
     "}"
   ].join("\n");
 
@@ -2875,6 +2938,8 @@ html,body{
         uTime: { value: 0 },
         uPR: { value: dpr },
         uDim: { value: 1 },
+        uBright: { value: BRIGHT },
+        uMaxPt: { value: IS_MOBILE ? 9.0 : 22.0 },
         uGold:   { value: new THREE.Vector3().fromArray(curTheme.gold) },
         uPink:   { value: new THREE.Vector3().fromArray(curTheme.pink) },
         uCyan:   { value: new THREE.Vector3().fromArray(curTheme.cyan) },
@@ -3098,20 +3163,24 @@ html,body{
   }
 
   // 左右双树地面反光光晕：左冷色 / 右粉色
+  // 根因修复：两块 4.4 尺寸的加法混合光晕贴在树基（y=0.06），正好在屏幕底部中央叠成一条纯白横带；
+  // 移动端把透明度压到 0.18、尺寸收到 3.4。
+  var GLOW_SCALE = IS_MOBILE ? 3.4 : 4.4;
+  var glowBase = GLOW_GAIN;
   var groundGlowL = new THREE.Sprite(new THREE.SpriteMaterial({
     map: makeGlowTexture(), color: curTheme.cyan,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: GLOW_GAIN
   }));
   groundGlowL.position.set(-TREE_OFFSET, 0.06, 0);
-  groundGlowL.scale.set(4.4, 4.4, 1);
+  groundGlowL.scale.set(GLOW_SCALE, GLOW_SCALE, 1);
   scene.add(groundGlowL);
 
   var groundGlowR = new THREE.Sprite(new THREE.SpriteMaterial({
     map: makeGlowTexture(), color: curTheme.pink,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: GLOW_GAIN
   }));
   groundGlowR.position.set(TREE_OFFSET, 0.06, 0);
-  groundGlowR.scale.set(4.4, 4.4, 1);
+  groundGlowR.scale.set(GLOW_SCALE, GLOW_SCALE, 1);
   scene.add(groundGlowR);
 
   // 左树顶月牙 / 右树顶星芒
@@ -3149,7 +3218,7 @@ html,body{
     "  vec4 mv = modelViewMatrix*vec4(p,1.0);",
     "  gl_Position = projectionMatrix*mv;",
     "  float pulse = 0.6+0.4*sin(uTime*(1.0+aPhase*1.5)+aPhase*30.0);",
-    "  gl_PointSize = aSize*uPR*(26.0/-mv.z)*(0.7+0.5*pulse);",
+    "  gl_PointSize = min(aSize*uPR*(26.0/-mv.z)*(0.7+0.5*pulse), uMaxPt);",
     "  vColor = aColor;",
     "  vAlpha = 0.25+0.3*pulse;",
     "}"
@@ -3158,11 +3227,13 @@ html,body{
     "precision mediump float;",
     "varying vec3 vColor;",
     "varying float vAlpha;",
+    "uniform float uBright;",
     "void main(){",
     "  vec2 q=gl_PointCoord*2.0-1.0; float r2=dot(q,q);",
     "  if(r2>1.0) discard;",
-    "  float a=exp(-r2*6.0)*vAlpha;",
-    "  gl_FragColor=vec4(vColor*0.7*a,a);",
+    "  float a=clamp(exp(-r2*6.0)*vAlpha,0.0,0.85);",
+    "  // 根因修复：地面反光粒子原本是「树基附近最亮 + 加法混合」，移动端直接叠成一条纯白横带",
+    "  gl_FragColor=vec4(min(vColor*0.7*uBright,vec3(0.7))*a,a);",
     "}"
   ].join("\n");
 
@@ -3193,7 +3264,7 @@ html,body{
   var groundMat = new THREE.ShaderMaterial({
     vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uPR: { value: dpr } }
+    uniforms: { uTime: { value: 0 }, uPR: { value: dpr }, uBright: { value: BRIGHT }, uMaxPt: { value: IS_MOBILE ? 6.0 : 10.0 } }
   });
   var groundPts = new THREE.Points(groundGeo, groundMat);
   scene.add(groundPts);
@@ -3212,6 +3283,7 @@ html,body{
   var AURORA_FRAG = [
     "precision mediump float;",
     "uniform float uTime; uniform float uOct;",
+    "uniform float uGain; uniform float uFace;",
     "uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;",
     "varying vec2 vUv;",
     "// 二维 hash -> value noise -> fbm 分形噪声（多层幕布流动感来源）",
@@ -3247,7 +3319,12 @@ html,body{
     "  // 上下边缘柔和衰减，避免硬边",
     "  float edge=smoothstep(0.0,0.18,uv.y)*smoothstep(1.0,0.50,uv.y);",
     "  col*=edge; acc*=edge;",
-    "  gl_FragColor=vec4(col*acc, min(acc,0.90));",
+    "  // 根因修复：原为 vec4(col*acc, min(acc,0.90))，acc 三幕叠加可到 2.3，加法混合后整片天幕 >1 直接冲白；",
+    "  // 这里用 uGain 统一压暗，并把 rgb / alpha 双端钳死，斜视时再由 uFace 淡出（避免巨大白色楔形切过镜头）。",
+    "  float gain = uGain*uFace;",
+    "  vec3 outc = min(col*gain, vec3(0.60));",
+    "  float outa = min(acc*0.55, 0.55)*uFace;",
+    "  gl_FragColor=vec4(outc, outa);",
     "}"
   ].join("\n");
 
@@ -3257,13 +3334,19 @@ html,body{
     uniforms: {
       uTime: { value: 0 },
       uOct: { value: AURORA_OCT },
+      uGain: { value: AURORA_GAIN },
+      uFace: { value: 1.0 },
       uC1: { value: new THREE.Vector3(0.45, 0.95, 0.78) },
       uC2: { value: new THREE.Vector3(0.56, 0.77, 1.0) },
       uC3: { value: new THREE.Vector3(0.86, 0.62, 0.95) }
     }
   });
-  var aurora = new THREE.Mesh(new THREE.PlaneGeometry(22, 9), auroraMat);
-  aurora.position.set(0, 4.4, -8);
+  // 移动端把天幕缩小并后移：窄视锥下 22×9 的平面会占满整屏，后退可避免"白墙贴脸"
+  var aurora = IS_MOBILE
+    ? new THREE.Mesh(new THREE.PlaneGeometry(18, 6.4), auroraMat)
+    : new THREE.Mesh(new THREE.PlaneGeometry(22, 9), auroraMat);
+  aurora.position.set(0, IS_MOBILE ? 4.6 : 4.4, IS_MOBILE ? -11 : -8);
+  aurora.renderOrder = -1; // 天幕先画，永远压在树/粒子之后
   scene.add(aurora);
 
   // —— 地面倒影：镜面渐变平面（径向衰减的冷/粉反光），叠加镜像树虚影 ——
@@ -3279,7 +3362,7 @@ html,body{
     "  vec2 c = vUv-0.5; float d = length(c)*2.0;",
     "  float fade = smoothstep(1.0,0.15,d);",
     "  vec3 col = mix(uCyan,uPink,vUv.x);",
-    "  float a = fade*0.16;",
+    "  float a = fade*0.07;",
     "  gl_FragColor = vec4(col*a, a);",
     "}"
   ].join("\n");
@@ -3297,16 +3380,20 @@ html,body{
   scene.add(mirrorPlane);
 
   // 镜像两棵树：共享几何、独立材质压暗透明度，挂到地面下方做倒影虚影
+  // 根因修复：镜像体 scale.y=-1 后，树体被地面平面裁切，桶形枝层在地面下方连成一圈，屏幕上就是「底部倒置暗环」；
+  // 移动端直接不生成镜像体，桌面端保留但透明度已由 uDim=0.35 压到 0.28。
   var mirrorTrees = [];
-  [treeLeft, treeRight].forEach(function (tree) {
-    var m = tree.clone();
-    m.material = tree.material.clone();
-    m.material.uniforms.uDim.value = 0.35;
-    m.scale.y = -1;
-    scene.add(m);
-    mirrorTrees.push(m);
-    treeMaterials.push(m.material);
-  });
+  if (USE_MIRROR) {
+    [treeLeft, treeRight].forEach(function (tree) {
+      var m = tree.clone();
+      m.material = tree.material.clone();
+      m.material.uniforms.uDim.value = 0.28;
+      m.scale.y = -1;
+      scene.add(m);
+      mirrorTrees.push(m);
+      treeMaterials.push(m.material);
+    });
+  }
 
   // —— 涟漪光环：树基左右各一圈，周期错开扩散、渐隐 ——
   var RIPPLE_VERT = [
@@ -3401,6 +3488,8 @@ html,body{
   badgePhoto.position.z = 0.02;
   badgeGroup.add(badgeRing, badgePhoto);
   scene.add(badgeGroup);
+  // 移动端隐藏中央圆形徽章：它固定挂在树体正面 (0,2.7,1.3)，窄屏上就是「白光带中央那个多余小圆头像」
+  badgeGroup.visible = !IS_MOBILE;
 
   var badgeTreeBase = new THREE.Vector3(0, 2.7, 1.3);
   var badgeScatterBase = new THREE.Vector3(0, 3.4, 2.2);
@@ -3815,7 +3904,7 @@ html,body{
       sparkPts = null; sparkGeo = null; sparkMat = null;
     }
     for (var di = 0; di < treePtsArr.length; di++) treePtsArr[di].material.uniforms.uDim.value = 1.0;
-    badgeGroup.visible = true;
+    badgeGroup.visible = !IS_MOBILE;
     badgeFocused = false;
     fwDone = true;
   }
@@ -3880,6 +3969,7 @@ html,body{
   var HR_FRAG = [
     "precision mediump float;",
     "uniform vec3 uHeartColor;",
+    "uniform float uGain;",
     "varying float vAlpha;",
     "varying float vFade;",
     "void main(){",
@@ -3887,8 +3977,8 @@ html,body{
     "  float a = q.x*q.x + q.y*q.y - 1.0;",
     "  float heart = a*a*a - q.x*q.x*q.y*q.y*q.y;",
     "  if(heart > 0.0) discard;",
-    "  float al = vAlpha*vFade*0.9;",
-    "  gl_FragColor = vec4(uHeartColor*al, al);",
+    "  float al = clamp(vAlpha*vFade*0.9*uGain, 0.0, 0.85);",
+    "  gl_FragColor = vec4(min(uHeartColor*al, vec3(0.9)), al);",
     "}"
   ].join("\n");
 
@@ -3926,10 +4016,12 @@ html,body{
       uniforms: {
         uTime: { value: 0 },
         uPR: { value: dpr },
+        uGain: { value: IS_MOBILE ? 0.55 : 0.9 },
         uHeartColor: { value: new THREE.Vector3().fromArray(curTheme.heart) }
       }
     });
     heartPts = new THREE.Points(heartGeo, heartMat);
+    heartPts.renderOrder = 5;
     scene.add(heartPts);
   }
 
@@ -3946,6 +4038,10 @@ html,body{
     heartTime += dt;
     heartMat.uniforms.uTime.value = heartTime;
     heartMat.uniforms.uHeartColor.value.fromArray(curTheme.heart);
+    // 淡入 0.5s / 淡出 1.0s：避免爱心雨「啪」一下铺满又「啪」一下消失（用户反馈的粉色菱形糊屏）
+    var fadeIn = Math.min(1, heartTime / 0.5);
+    var fadeOut = Math.min(1, Math.max(0, (HEART_RAIN_TIME - heartTime) / 1.0));
+    heartMat.uniforms.uGain.value = (IS_MOBILE ? 0.55 : 0.9) * fadeIn * fadeOut;
     if (heartTime >= HEART_RAIN_TIME) disposeHeartRain();
   }
 
@@ -3999,10 +4095,10 @@ html,body{
     snowMat.uniforms.uTime.value = t;
     groundMat.uniforms.uTime.value = t;
     var glowPulse = 1 + 0.08 * Math.sin(t * 1.4);
-    groundGlowL.scale.set(4.4 * glowPulse, 4.4 * glowPulse, 1);
-    groundGlowR.scale.set(4.4 * glowPulse, 4.4 * glowPulse, 1);
-    groundGlowL.material.opacity = 0.5 + 0.12 * Math.sin(t * 1.4);
-    groundGlowR.material.opacity = 0.5 + 0.12 * Math.sin(t * 1.4);
+    groundGlowL.scale.set(GLOW_SCALE * glowPulse, GLOW_SCALE * glowPulse, 1);
+    groundGlowR.scale.set(GLOW_SCALE * glowPulse, GLOW_SCALE * glowPulse, 1);
+    groundGlowL.material.opacity = glowBase + 0.04 * Math.sin(t * 1.4);
+    groundGlowR.material.opacity = glowBase + 0.04 * Math.sin(t * 1.4);
     var starPulse = 0.75 + 0.25 * Math.sin(t * 2.2);
     topStarR.material.opacity = starPulse;
     var starS = 1.4 + 0.25 * Math.sin(t * 2.2);
@@ -4011,6 +4107,9 @@ html,body{
 
     // 极光天幕 / 地面倒影 / 涟漪光环动画
     auroraMat.uniforms.uTime.value = t;
+    // 朝向淡出：天幕法线为 (0,0,1)，相机越接近侧切（|dir.z|→0）越淡，彻底消除「旋转/倾斜时白色斜楔切镜头」
+    camera.getWorldDirection(_camDir);
+    auroraMat.uniforms.uFace.value = THREE.MathUtils.smoothstep(Math.abs(_camDir.z), 0.22, 0.62);
     for (var mi = 0; mi < mirrorTrees.length; mi++) {
       mirrorTrees[mi].material.uniforms.uSpread.value = currentSpread;
       mirrorTrees[mi].material.uniforms.uTime.value = t;
@@ -4020,14 +4119,14 @@ html,body{
       var ph = (t / RIPPLE_PERIOD + ri * 0.5) % 1;
       var rs = 0.6 + ph * 3.4;
       ripples[ri].scale.set(rs, rs, 1);
-      ripples[ri].material.uniforms.uAlpha.value = 0.45 * (1 - ph);
+      ripples[ri].material.uniforms.uAlpha.value = (IS_MOBILE ? 0.16 : 0.45) * (1 - ph);
     }
 
     updateBadge(dt, t, camera);
 
     updateFirework(dt);
     updateHeartRain(dt);
-    updateAuto(dt);
+    if (ENABLE_AUTO) updateAuto(dt); // 默认关闭自动编排：仅用户主动触发特效
 
     controls.update();
     // 自动穿越：沿当前视线方向缩放距离（不改动方位/俯仰），兼容手动拖拽
@@ -4315,14 +4414,31 @@ html,body{
   var gpCanvas = document.getElementById("gpCanvas");
   var gpCtx = gpCanvas.getContext("2d");
   var gestureLabel = document.getElementById("gestureLabel");
+  var gDiagEl = document.getElementById("gDiag");
 
-  var handLandmarker = null;
+  var hands = null;
   var handStream = null;
   var gestureRunning = false;
   var gestureBusy = false;
+  var rafId = 0;
   var lastVideoTime = -1;
-  var CONSISTENT_FRAMES = 6;
-  var pendingGesture = null, pendingCount = 0;
+  var inferFrames = 0;        // 真实推理帧数（hands.send 成功的次数）
+  var handsDetected = 0;
+  var lastPinch = null;
+  var CONSISTENT_FRAMES = 4;  // 防抖按「推理帧」计数，不再按 rAF 帧
+  var pendingGesture = "none", pendingCount = 0;
+  var lastFired = null;       // 同一手势只触发一次，回落到 none 才解锁
+  var camState = "-";
+  var modelState = "-";
+
+  // 多 CDN 回退：jsDelivr / unpkg / jsDelivr(fastly)，单一 CDN 在微信 / 部分移动 WebView 会被拦，导致永远没反应
+  var HANDS_VER = "@mediapipe/hands@0.4.1675469240";
+  var HANDS_CDNS = [
+    "https://cdn.jsdelivr.net/npm/" + HANDS_VER + "/",
+    "https://unpkg.com/" + HANDS_VER + "/",
+    "https://fastly.jsdelivr.net/npm/" + HANDS_VER + "/"
+  ];
+  var handsBase = null;
 
   var HAND_CONNECTIONS = [
     [0,1],[1,2],[2,3],[3,4],
@@ -4336,27 +4452,51 @@ html,body{
     gestureLabel.textContent = text;
     gestureLabel.className = cls || "st-idle";
   }
+
+  // 诊断面板：摄像头 / 模型 / 推理帧 / 检测到手 / 捏合比，失败直接摊出错误名
+  function renderDiag() {
+    if (!gDiagEl) return;
+    var camCls = camState === "OK" ? "ok" : (camState === "-" ? "" : "bad");
+    var modCls = modelState === "OK" ? "ok" : (modelState === "-" ? "" : "bad");
+    var p = (lastPinch === null || lastPinch === undefined) ? "-" : lastPinch.toFixed(2);
+    gDiagEl.innerHTML =
+      '摄像头: <span class="' + camCls + '">' + camState + '</span> | 模型: <span class="' + modCls + '">' + modelState + '</span><br>' +
+      '推理帧: ' + inferFrames + ' | 检测到手: ' + handsDetected + ' | 捏合比: ' + p;
+  }
+  renderDiag();
+
   function lmDist(lm, a, b) {
     var dx = lm[a][0]-lm[b][0], dy = lm[a][1]-lm[b][1], dz = (lm[a][2]||0)-(lm[b][2]||0);
     return Math.sqrt(dx*dx+dy*dy+dz*dz);
   }
-  function fingerExtended(lm, tip, pip, wrist) {
-    return lmDist(lm, tip, wrist) > lmDist(lm, pip, wrist) * 1.15;
-  }
+
+  // 手势判定（分母统一用固定手掌尺度 palm = dist(wrist0, middle_mcp9)）
   function classifyGesture(lm) {
-    if (!lm || lm.length < 21) return { g: "none", pinchD: 99 };
-    var handScale = lmDist(lm, 0, 9);
-    var fingers = [[8,6],[12,10],[16,14],[20,18]];
-    var extended = 0;
-    for (var i = 0; i < fingers.length; i++) {
-      if (fingerExtended(lm, fingers[i][0], fingers[i][1], 0)) extended++;
+    if (!lm || lm.length < 21) return { g: "none", pinch: null };
+    var palm = lmDist(lm, 0, 9);
+    if (!(palm > 1e-6)) return { g: "none", pinch: null };
+    var pinch = lmDist(lm, 4, 8) / palm;                 // 拇指尖→食指尖，分母不会被捏合挤小
+    var tips = [8, 12, 16, 20];
+    var sum = 0, curled = 0;
+    for (var i = 0; i < tips.length; i++) {
+      var d = lmDist(lm, tips[i], 0) / palm;             // 指尖→腕，张开约 1.8~2.2，握拳约 0.6~0.8
+      sum += d;
+      if (i > 0 && d < 1.05) curled++;                   // 中指/无名指/小指是否蜷曲（比心判定用）
     }
-    var pinchD = handScale > 0 ? lmDist(lm, 4, 8) / handScale : 99;
-    if (pinchD < 0.50 && extended <= 1) return { g: "heart", pinchD: pinchD };
-    if (pinchD < 0.35) return { g: "pinch", pinchD: pinchD };
-    if (extended >= 3) return { g: "open", pinchD: pinchD };
-    if (extended <= 1) return { g: "fist", pinchD: pinchD };
-    return { g: "none", pinchD: pinchD };
+    var spreadRatio = sum / tips.length;
+    if (pinch < 0.44 && curled >= 2) return { g: "heart", pinch: pinch };  // 比心：拇指食指靠拢 + 其余三指蜷曲
+    if (pinch < 0.36) return { g: "pinch", pinch: pinch };
+    if (spreadRatio > 1.45) return { g: "open", pinch: pinch };
+    if (spreadRatio < 0.80) return { g: "fist", pinch: pinch };
+    return { g: "none", pinch: pinch };
+  }
+
+  function gestureLabelText(g) {
+    if (g === "pinch") return "捏合 · 放烟花";
+    if (g === "heart") return "💗 比心 · 爱心雨";
+    if (g === "fist") return "✊ 握拳 · 聚合";
+    if (g === "open") return "🖐 张开 · 散开";
+    return "未检测到手";
   }
 
   function drawSkeleton(lm) {
@@ -4382,98 +4522,189 @@ html,body{
     else if (g === "heart") triggerHeartRain();
   }
 
-  // Promise 超时：CDN 挂起/被拦时主动 reject，避免按钮一直卡住无提示
-  function withTimeout(p, ms) {
+  function withTimeout(p, ms, msg) {
     return Promise.race([p, new Promise(function (_, reject) {
-      setTimeout(function () { reject(new Error("模型加载超时")); }, ms);
+      setTimeout(function () { reject(new Error(msg || "超时")); }, ms);
     })]);
   }
 
-  async function loadHandLandmarker() {
-    var vision = await withTimeout(import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"), 8000);
-    var fileset = await vision.FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-    );
-    handLandmarker = await withTimeout(vision.HandLandmarker.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-        delegate: "CPU"
-      },
-      runningMode: "VIDEO", numHands: 1
-    }), 10000);
+  // 动态插入 <script>，带超时与错误区分（不能只等 onload，WebView 里可能永远不回调）
+  function loadScriptOnce(url, ms) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return; done = true;
+        s.onload = s.onerror = null;
+        reject(new Error("CDN 加载超时"));
+      }, ms);
+      s.src = url; s.async = true; s.crossOrigin = "anonymous";
+      s.onload = function () { if (done) return; done = true; clearTimeout(timer); resolve(); };
+      s.onerror = function () { if (done) return; done = true; clearTimeout(timer); reject(new Error("CDN 加载失败")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // 依次尝试多个 CDN，直到 window.Hands 就绪
+  async function ensureHandsLib() {
+    if (window.Hands) return;
+    var lastErr = null;
+    for (var i = 0; i < HANDS_CDNS.length; i++) {
+      try {
+        modelState = "加载中" + (i + 1) + "/" + HANDS_CDNS.length;
+        renderDiag();
+        await loadScriptOnce(HANDS_CDNS[i] + "hands.js", 9000);
+        if (window.Hands) { handsBase = HANDS_CDNS[i]; return; }
+        throw new Error("脚本已下载但未注册 Hands");
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw new Error("模型 CDN 全部失败" + (lastErr && lastErr.message ? "（" + lastErr.message + "）" : ""));
+  }
+
+  function createHands() {
+    if (!window.Hands) throw new Error("Hands 未就绪");
+    hands = new window.Hands({ locateFile: function (f) { return handsBase + f; } });
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 0,          // 移动端用轻量模型
+      minDetectionConfidence: 0.55,
+      minTrackingConfidence: 0.5,
+      selfieMode: false
+    });
+    hands.onResults(onHandResults);
+  }
+
+  // 结果回调：只在这里做判定 / 骨架 / 诊断，循环本身仍由 rAF 驱动
+  function onHandResults(results) {
+    inferFrames++;
+    var lm = (results && results.multiHandLandmarks && results.multiHandLandmarks[0]) || null;
+    handsDetected = lm ? 1 : 0;
+    drawSkeleton(lm);
+    var cl = classifyGesture(lm);
+    lastPinch = cl.pinch;
+    var g = cl.g;
+    if (g === pendingGesture) { pendingCount++; } else { pendingGesture = g; pendingCount = 1; }
+    if (pendingCount >= CONSISTENT_FRAMES) {
+      if (g === "none") {
+        lastFired = null;
+        setGStatus("未检测到手", "st-looking");
+      } else if (g !== lastFired) {
+        lastFired = g;
+        applyGesture(g);
+        setGStatus(gestureLabelText(g) + (cl.pinch !== null ? "（捏合比 " + cl.pinch.toFixed(2) + "）" : ""), "st-handed");
+      } else {
+        setGStatus(gestureLabelText(g) + " · 已触发，请松手再做", "st-grab");
+      }
+    }
+    renderDiag();
   }
 
   async function startGesture() {
     if (gestureRunning || gestureBusy) return;
     gestureBusy = true;
     btnGesture.disabled = true;
-    setGStatus("正在加载模型…", "st-looking");
+    camState = "-"; modelState = "加载中";
+    inferFrames = 0; handsDetected = 0; lastPinch = null;
+    setGStatus("正在加载手势模型…", "st-looking");
+    renderDiag();
     try {
+      if (!window.isSecureContext) throw new Error("非 HTTPS 环境，浏览器禁止调用摄像头");
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error("当前浏览器不支持摄像头调用");
       }
-      await loadHandLandmarker();
+      // 模型资产：多 CDN 依次回退（hands.js 与 locateFile 的 wasm/binarypb 同源同 CDN，避免跨域混载）
+      await ensureHandsLib();
+      createHands();
+      modelState = "OK";
+      renderDiag();
+      setGStatus("正在打开摄像头…", "st-looking");
+
       handStream = await withTimeout(navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: 640, height: 480 }, audio: false
-      }), 8000);
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
+      }), 10000, "摄像头打开超时");
+
+      // 移动端必需：muted + playsinline + 真的开始播放，否则 hands.send 拿到的是黑帧
+      videoEl.muted = true;
+      videoEl.setAttribute("playsinline", "");
+      videoEl.setAttribute("webkit-playsinline", "");
+      videoEl.setAttribute("muted", "");
       videoEl.srcObject = handStream;
       await new Promise(function (resolve, reject) {
-        if (videoEl.readyState >= 1) { resolve(); return; }
-        videoEl.onloadedmetadata = function () { resolve(); };
-        videoEl.onerror = function () { reject(new Error("video 加载失败")); };
+        var t = setTimeout(function () { reject(new Error("摄像头画面超时")); }, 8000);
+        function ok() { clearTimeout(t); resolve(); }
+        if (videoEl.readyState >= 1 && videoEl.videoWidth > 0) { ok(); return; }
+        videoEl.onloadedmetadata = ok;
+        videoEl.onplaying = ok;
       });
-      await videoEl.play();
+      await videoEl.play();  // 必须真正播放
+      if (!videoEl.videoWidth) throw new Error("摄像头画面尺寸为 0");
+      camState = "OK";
       gestureRunning = true;
       gestureBox.classList.add("show");
       btnGesture.classList.add("on");
       btnGesture.textContent = "✋ 手势开启中";
       setGStatus("寻找手部…", "st-looking");
+      renderDiag();
       gestureBusy = false;
+      btnGesture.disabled = false;
       loopHand();
     } catch (err) {
-      gestureBusy = false;
-      handLandmarker = null;
-      if (handStream) { handStream.getTracks().forEach(function (t) { t.stop(); }); handStream = null; }
-      setGStatus("手势不可用，已启用触摸兜底", "st-err");
-      btnGesture.disabled = false;
-      btnGesture.textContent = "✋ 开启手势";
-      toast("手势识别不可用：" + (err && err.message ? err.message : "请用触摸操作"));
+      var name = (err && err.name) ? err.name : "";
+      var msg = (err && err.message) ? err.message : "未知错误";
+      if (name === "NotAllowedError" || name === "SecurityError") { camState = "NotAllowedError"; msg = "摄像头权限被拒绝"; }
+      else if (name === "NotFoundError" || name === "OverconstrainedError") { camState = "NotFoundError"; msg = "未找到可用摄像头"; }
+      else if (name === "NotReadableError") { camState = "NotReadableError"; msg = "摄像头被其他应用占用"; }
+      else if (camState !== "OK") { camState = name || "失败"; }
+      if (modelState !== "OK") modelState = "失败";
+      cleanupGesture();
+      // 失败也要把诊断小窗留在屏幕上，明确告诉用户是权限 / 摄像头 / CDN 哪一环出的问题
+      gestureBox.classList.add("show");
+      setGStatus("手势不可用：" + msg + "（已保留触摸兜底）", "st-err");
+      renderDiag();
+      toast("手势识别不可用：" + msg);
     }
   }
 
+  // 检测循环：video 就绪才发帧 + busy 防重入 + 用标准 hands.send({image})
   function loopHand() {
     if (!gestureRunning) return;
-    if (videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
+    if (gestureBusy) { rafId = requestAnimationFrame(loopHand); return; }
+    if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.currentTime !== lastVideoTime) {
       lastVideoTime = videoEl.currentTime;
-      var res = null;
-      try { res = handLandmarker.detectForVideo(videoEl, performance.now()); } catch (e) { res = null; }
-      var lm = res && res.landmarks && res.landmarks[0];
-      drawSkeleton(lm || null);
-      var cl = classifyGesture(lm);
-      var g = cl.g;
-      if (g === pendingGesture) { pendingCount++; } else { pendingGesture = g; pendingCount = 1; }
-      if (pendingCount >= CONSISTENT_FRAMES) {
-        applyGesture(g);
-        if (g === "none") setGStatus("未检测到手", "st-looking");
-        else if (g === "pinch") setGStatus("捏合距离 " + cl.pinchD.toFixed(2) + " · 烟花", "st-grab");
-        else if (g === "heart") setGStatus("💗 比心 · 爱心雨", "st-handed");
-        else if (g === "fist") setGStatus("✊ 握拳 · 聚合", "st-handed");
-        else if (g === "open") setGStatus("🖐 张开 · 散开", "st-handed");
-      }
+      gestureBusy = true;
+      Promise.resolve()
+        .then(function () { return hands.send({ image: videoEl }); })
+        .catch(function (e) {
+          modelState = "推理失败";
+          setGStatus("推理异常：" + (e && e.message ? e.message : e), "st-err");
+          renderDiag();
+        })
+        .then(function () { gestureBusy = false; });
     }
-    requestAnimationFrame(loopHand);
+    rafId = requestAnimationFrame(loopHand);
   }
 
-  function stopGesture() {
-    gestureRunning = false; gestureBusy = false;
-    if (handStream) handStream.getTracks().forEach(function (t) { t.stop(); });
-    if (handLandmarker) handLandmarker.close();
-    handLandmarker = null; handStream = null;
+  function cleanupGesture() {
+    gestureRunning = false;
+    gestureBusy = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (handStream) { handStream.getTracks().forEach(function (t) { t.stop(); }); handStream = null; }
+    if (videoEl) { try { videoEl.pause(); } catch (e) {} try { videoEl.srcObject = null; } catch (e2) {} }
+    if (hands) { try { hands.close(); } catch (e3) {} hands = null; }
+    if (gpCtx) gpCtx.clearRect(0, 0, gpCanvas.width, gpCanvas.height);
     gestureBox.classList.remove("show");
     btnGesture.classList.remove("on");
     btnGesture.disabled = false;
     btnGesture.textContent = "✋ 开启手势";
+    lastFired = null; pendingGesture = "none"; pendingCount = 0;
     setGStatus("等待开启手势", "st-idle");
+  }
+
+  function stopGesture() {
+    cleanupGesture();
+    renderDiag();
   }
 
   btnGesture.addEventListener("click", function () { gestureRunning ? stopGesture() : startGesture(); });
