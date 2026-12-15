@@ -2254,7 +2254,7 @@ html,body{
 @keyframes envFloat{to{transform:translateY(-30px) scale(.92);opacity:0;}}
 
 /* ==================================================================
-   八、通用弹窗（信纸 / 相册）
+   八、通用弹窗（相册 / 海报）
 ================================================================== */
 .modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;}
 .modal.hidden{display:none;}
@@ -2265,20 +2265,6 @@ html,body{
   cursor:pointer;display:flex;align-items:center;justify-content:center;
 }
 .modal-close:hover{background:rgba(143,196,255,.25);}
-
-/* 信纸卡片 */
-.letter-card{
-  position:relative;z-index:2;width:min(86vw,430px);max-height:80vh;overflow-y:auto;
-  background:linear-gradient(165deg,#fffdf7 0%,#f6ecdc 100%);border-radius:14px;padding:28px 26px 24px;
-  box-shadow:0 26px 60px rgba(0,0,0,.6),0 0 40px rgba(255,207,126,.16);
-  animation:cardIn .45s cubic-bezier(.2,1.3,.4,1);
-}
-.letter-title{font-family:"STKaiti","KaiTi",serif;font-size:21px;color:#7a3a46;text-align:center;letter-spacing:1px;margin-bottom:6px;}
-.letter-to{font-family:"STKaiti","KaiTi",serif;font-size:16px;color:#5a3a44;margin:10px 0 12px;}
-.letter-body{font-family:"STKaiti","KaiTi",serif;color:#4a3a38;font-size:15px;line-height:1.9;}
-.letter-body p{margin-bottom:12px;}
-.letter-sign{font-family:"STKaiti","KaiTi",serif;text-align:right;color:#5a3a44;font-size:16px;margin-top:16px;}
-.letter-date{font-family:"STKaiti","KaiTi",serif;text-align:right;color:#8a7a72;font-size:13px;margin-top:4px;}
 
 /* 相册舞台 */
 .album-stage{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;}
@@ -2331,7 +2317,6 @@ html,body{
 
   /* 手势画中画移到右下、抬到工具栏上方 */
 
-  .letter-card{padding:22px 18px;}
   .album-nav.prev{left:2px;}
   .album-nav.next{right:2px;}
 }
@@ -2566,13 +2551,12 @@ html,body{
     <button class="tool-btn" id="btnPoster">📸 海报</button>
   </div>
 
-  <!-- 次要功能抽屉：照片 / 相册 / 来信 / 星爆 -->
+  <!-- 次要功能抽屉：照片 / 相册 / 祝福相册 / 星爆 -->
   <button class="more-btn" id="btnMore" aria-label="更多">⋯</button>
   <div class="more-panel" id="morePanel">
     <button class="more-item" id="btnPhoto">📷 上传照片</button>
     <button class="more-item" id="btnGallery">🖼 照片相册</button>
     <button class="more-item" id="btnAlbum">🎁 祝福相册</button>
-    <button class="more-item" id="btnLetter">💌 来信</button>
     <button class="more-item" id="btnBurst">💥 星爆</button>
   </div>
 
@@ -2598,19 +2582,6 @@ html,body{
 
   <!-- 年份 / 圣诞倒计时角标 -->
   <div class="year-badge" id="yearBadge"></div>
-
-  <!-- 来信信纸弹窗 -->
-  <div id="letterModal" class="modal hidden">
-    <div class="modal-mask" data-close="letter"></div>
-    <div class="letter-card">
-      <button class="modal-close" data-close="letter">✕</button>
-      <div class="letter-title" id="letterTitle"></div>
-      <div class="letter-to" id="letterTo"></div>
-      <div class="letter-body" id="letterBody"></div>
-      <div class="letter-sign" id="letterSign"></div>
-      <div class="letter-date" id="letterDate"></div>
-    </div>
-  </div>
 
   <!-- 祝福卡片相册弹窗 -->
   <div id="albumModal" class="modal hidden">
@@ -2660,20 +2631,6 @@ html,body{
   var params = new URLSearchParams(location.search);
   var TO = params.get("to") || "王宇静";
   var MSG = params.get("msg") || "Merry Christmas";
-
-  // ---- 来信信件文案（定稿小作文）----
-  var LETTER = {
-    title: "给宇静同学的一封暖心来信",
-    to: "王宇静同学：",
-    body: [
-      "圣诞快乐呀。写下这些的时候，外面已经有些冷了，想先跟你说一句，早晚出门记得多添件衣服，别让自己着凉。日子再忙，也请把自己放在第一位，先好好照顾自己，别的都可以慢慢来。",
-      "其实我一直惦记着你的身体。生理期前后，尽量别碰太辣、太冷和油腻的东西，多喝些温水，注意小腹和腰腹的保暖，别硬撑着扛过去。平时可以多吃点蛋类、瘦肉、豆制品，这些好消化又补营养，红枣、菠菜也能帮着补补铁；要是小腹有坠胀的感觉，用温毛巾轻轻敷一会儿，会舒服很多。真要是疼得明显、或者身体哪里不舒服，千万别一个人憋着，找身边信任的人说说，必要时也可以问问医护人员。还有一件小事，就是三餐一定要按时吃，再忙也别敷衍自己，好好吃饭，身体才扛得住后面所有的事。",
-      "年末这段日子，希望你一切顺利，心情也一直亮亮的。学习上遇到的小烦恼、生活里说不出口的小情绪，都可以随时讲给我听，我一直都在。不用总逼着自己把每件事都做到完美，累了就歇一会儿，也不必一直撑着坚强——在我这里，你可以放心放松下来。",
-      "愿你照顾好自己，天天开心。"
-    ],
-    sign: "申某某",
-    date: "2026年12月14日"
-  };
 
   // ---- 祝福卡片相册 ----
   var WISH_CARDS = [
@@ -3456,6 +3413,7 @@ html,body{
     "attribute float aPhase;",
     "uniform float uTime;",
     "uniform float uPR;",
+    "uniform float uMaxPt;",
     "varying vec3 vColor;",
     "varying float vAlpha;",
     "void main(){",
@@ -4994,37 +4952,10 @@ html,body{
   });
 
   // ==========================================================================
-  // 模块 6.6：来信信纸 / 祝福相册 / 开场信封
+  // 模块 6.6：祝福相册 / 开场信封
   // ==========================================================================
-  var letterModal = document.getElementById("letterModal");
   var albumModal = document.getElementById("albumModal");
-  var btnLetter = document.getElementById("btnLetter");
   var btnAlbum = document.getElementById("btnAlbum");
-
-  function fillLetter() {
-    document.getElementById("letterTitle").textContent = LETTER.title;
-    document.getElementById("letterTo").textContent = LETTER.to;
-    var bodyEl = document.getElementById("letterBody");
-    bodyEl.innerHTML = "";
-    LETTER.body.forEach(function (p) {
-      var para = document.createElement("p");
-      para.textContent = p;
-      bodyEl.appendChild(para);
-    });
-    document.getElementById("letterSign").textContent = LETTER.sign;
-    document.getElementById("letterDate").textContent = LETTER.date;
-  }
-
-  function openLetter() {
-    fillLetter();
-    letterModal.classList.remove("hidden");
-  }
-  function closeLetter() {
-    letterModal.classList.add("hidden");
-    // 若处于自动编排的来信阶段，关闭后回到聚合循环
-    if (autoPhase === 4) { autoPhase = 0; autoTimer = 0; }
-  }
-  btnLetter.addEventListener("click", openLetter);
 
   // ---- 祝福卡片相册 ----
   var albumIdx = 0;
@@ -5230,8 +5161,7 @@ html,body{
   document.querySelectorAll("[data-close]").forEach(function (el) {
     el.addEventListener("click", function () {
       var which = el.getAttribute("data-close");
-      if (which === "letter") closeLetter();
-      else if (which === "poster") posterModal.classList.add("hidden");
+      if (which === "poster") posterModal.classList.add("hidden");
       else closeAlbum();
     });
   });
@@ -5266,11 +5196,10 @@ html,body{
   // ==========================================================================
   // 模块 7：自动播放编排（无需手势，按时间轴循环：聚合 → 散开 → 烟花 → 爱心雨）
   // ==========================================================================
-  var autoPhase = 0;        // 0 聚合  1 散开星云  2 烟花联动  3 爱心雨  4 来信
+  var autoPhase = 0;        // 0 聚合  1 散开星云  2 烟花联动  3 爱心雨
   var autoTimer = 0;
   var fwDone = false;
   var heartDone = false;
-  var letterShown = false;   // 来信是否已在编排中自动弹出过（只弹一次）
 
   var AUTO_PHASE_TIME = { tree: 4.5, spread: 4.0 };
 
@@ -5298,14 +5227,8 @@ html,body{
         if (!heartBusy && !heartPts) triggerHeartRain();
         if (heartDone) {
           heartDone = false;
-          if (!letterShown) { autoPhase = 4; autoTimer = 0; } // 进入来信阶段
-          else { autoPhase = 0; autoTimer = 0; }
+          autoPhase = 0; autoTimer = 0;
         }
-        break;
-      case 4: // 来信：停止特效，展示信纸（关闭后由 closeLetter 回到聚合）
-        targetSpread = 0;
-        flyTarget = 0;
-        if (!letterShown) { letterShown = true; openLetter(); }
         break;
     }
   }
